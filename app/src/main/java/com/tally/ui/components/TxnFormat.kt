@@ -59,6 +59,16 @@ fun buildRow(
             subtitle = inAcc?.name.orEmpty()
             signed = "+" + formatMinor(amount)
         }
+        TxnKind.ADJUST -> {
+            val target = postings.firstOrNull { p ->
+                val t = accountById[p.accountId]?.type
+                t != null && (t.isAsset || t.isLiability)
+            }
+            title = "余额调整"
+            subtitle = target?.let { accountById[it.accountId]?.name }.orEmpty()
+            val delta = target?.amountMinor ?: 0L
+            signed = (if (delta > 0) "+" else "-") + formatMinor(amount)
+        }
         else -> {
             title = "转账"
             subtitle = listOfNotNull(outAcc?.name, inAcc?.name).joinToString(" -> ")

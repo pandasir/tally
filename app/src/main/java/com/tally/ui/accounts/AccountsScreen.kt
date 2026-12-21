@@ -1,6 +1,7 @@
 package com.tally.ui.accounts
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,8 +16,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -38,7 +43,11 @@ import com.tally.ui.components.money
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AccountsScreen(viewModel: AccountsViewModel) {
+fun AccountsScreen(
+    viewModel: AccountsViewModel,
+    onEdit: (Long) -> Unit = {},
+    onAdd: () -> Unit = {},
+) {
     val state by viewModel.state.collectAsState()
 
     Scaffold(
@@ -50,6 +59,11 @@ fun AccountsScreen(viewModel: AccountsViewModel) {
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
                     )
+                },
+                actions = {
+                    IconButton(onClick = onAdd) {
+                        Icon(Icons.Default.Add, contentDescription = "添加账户")
+                    }
                 },
             )
         },
@@ -88,6 +102,7 @@ fun AccountsScreen(viewModel: AccountsViewModel) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .clickable { onEdit(row.account.id) }
                                     .padding(vertical = 9.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
@@ -103,6 +118,12 @@ fun AccountsScreen(viewModel: AccountsViewModel) {
                                     text = money(row.amountMinor),
                                     style = MaterialTheme.typography.bodyLarge,
                                     fontWeight = FontWeight.SemiBold,
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text(
+                                    text = "›",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                         }
@@ -131,7 +152,7 @@ fun AccountsScreen(viewModel: AccountsViewModel) {
                 }
             } else {
                 items(state.liabilities, key = { it.account.id }) { row ->
-                    LiabilityCard(row)
+                    LiabilityCard(row, onClick = { onEdit(row.account.id) })
                 }
             }
         }
@@ -139,8 +160,8 @@ fun AccountsScreen(viewModel: AccountsViewModel) {
 }
 
 @Composable
-private fun LiabilityCard(row: AccountRow) {
-    SectionCard {
+private fun LiabilityCard(row: AccountRow, onClick: () -> Unit) {
+    SectionCard(modifier = Modifier.clickable(onClick = onClick)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             CategoryBadge(accountVisual(row.account))
             Spacer(Modifier.width(12.dp))

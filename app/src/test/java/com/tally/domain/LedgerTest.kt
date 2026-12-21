@@ -40,6 +40,13 @@ class LedgerTest {
     }
 
     @Test
+    fun `plainMinor formats for text fields`() {
+        assertEquals("0.00", plainMinor(0))
+        assertEquals("1234.56", plainMinor(123456))
+        assertEquals("-0.50", plainMinor(-50))
+    }
+
+    @Test
     fun `keypad expression evaluates left to right`() {
         assertEquals(1550L, evaluateExpression("12.5+3"))
         assertEquals(7950L, evaluateExpression("100-20.5"))

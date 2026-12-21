@@ -31,6 +31,8 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.tally.data.db.TxnKind
 import com.tally.di.AppContainer
+import com.tally.ui.accounts.AccountEditScreen
+import com.tally.ui.accounts.AccountEditViewModel
 import com.tally.ui.accounts.AccountsScreen
 import com.tally.ui.accounts.AccountsViewModel
 import com.tally.ui.detail.DetailScreen
@@ -50,6 +52,10 @@ object Routes {
     const val RECORD_ROUTE = "record?kind={kind}"
 
     fun record(kind: TxnKind = TxnKind.EXPENSE): String = "record?kind=${kind.name}"
+
+    const val ACCOUNT_EDIT_ROUTE = "account_edit?accountId={accountId}"
+
+    fun accountEdit(accountId: Long = 0L): String = "account_edit?accountId=$accountId"
 }
 
 private data class Tab(val route: String, val label: String, val icon: ImageVector)
@@ -137,7 +143,24 @@ fun AppNav(
             }
             composable(Routes.ACCOUNTS) {
                 val vm: AccountsViewModel = viewModel(factory = container.viewModelFactory)
-                AccountsScreen(vm)
+                AccountsScreen(
+                    viewModel = vm,
+                    onEdit = { navController.navigate(Routes.accountEdit(it)) },
+                    onAdd = { navController.navigate(Routes.accountEdit()) },
+                )
+            }
+            composable(
+                route = Routes.ACCOUNT_EDIT_ROUTE,
+                arguments = listOf(
+                    navArgument("accountId") {
+                        type = NavType.LongType
+                        defaultValue = 0L
+                    },
+                ),
+            ) { entry ->
+                val accountId = entry.arguments?.getLong("accountId") ?: 0L
+                val vm: AccountEditViewModel = viewModel(factory = container.viewModelFactory)
+                AccountEditScreen(vm, accountId, onClose = { navController.popBackStack() })
             }
             composable(Routes.SETTINGS) {
                 val vm: SettingsViewModel = viewModel(factory = container.viewModelFactory)

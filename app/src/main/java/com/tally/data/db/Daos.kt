@@ -18,6 +18,12 @@ interface AccountDao {
     @Query("SELECT * FROM accounts WHERE id = :id")
     suspend fun byId(id: Long): AccountEntity?
 
+    @Query("SELECT * FROM accounts WHERE type = :type LIMIT 1")
+    suspend fun firstByType(type: AccountType): AccountEntity?
+
+    @Query("DELETE FROM accounts WHERE id = :id")
+    suspend fun deleteById(id: Long)
+
     @Query("SELECT COUNT(*) FROM accounts")
     suspend fun count(): Int
 
@@ -62,6 +68,9 @@ interface TransactionDao {
 
     @Query("UPDATE transactions SET deletedAt = NULL WHERE id = :id")
     suspend fun restore(id: Long)
+
+    @Query("DELETE FROM transactions WHERE id = :id")
+    suspend fun hardDelete(id: Long)
 }
 
 @Dao
@@ -80,6 +89,16 @@ interface PostingDao {
 
     @Query("DELETE FROM postings WHERE txnId = :txnId")
     suspend fun deleteByTxn(txnId: Long)
+
+    @Query(
+        "SELECT COALESCE(SUM(p.amountMinor), 0) FROM postings p " +
+            "INNER JOIN transactions t ON t.id = p.txnId " +
+            "WHERE p.accountId = :accountId AND t.deletedAt IS NULL",
+    )
+    suspend fun balanceOf(accountId: Long): Long
+
+    @Query("SELECT DISTINCT txnId FROM postings WHERE accountId = :accountId")
+    suspend fun txnIdsOfAccount(accountId: Long): List<Long>
 }
 
 @Dao

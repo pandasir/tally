@@ -33,6 +33,16 @@ object SeedData {
         add(AccountEntity(id = 11, name = "花呗", type = AccountType.CREDIT, sortOrder = order++))
         add(AccountEntity(id = 12, name = "白条", type = AccountType.CREDIT, sortOrder = order++))
 
+        // 系统账户：余额调整的对手方，不在界面上展示
+        add(
+            AccountEntity(
+                id = 900,
+                name = "余额调整",
+                type = AccountType.EQUITY,
+                sortOrder = 999,
+            ),
+        )
+
         // 支出分类
         val expense = listOf("餐饮", "交通", "购物", "居住", "娱乐", "医疗", "教育", "人情", "其他")
         expense.forEachIndexed { i, name ->

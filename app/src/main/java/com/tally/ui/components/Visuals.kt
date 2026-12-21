@@ -33,6 +33,7 @@ fun categoryVisual(name: String): Visual = when (name) {
     "理财收益" -> Visual("📈", Teal)
     "红包" -> Visual("🧧", Red)
     "转账" -> Visual("🔄", Blue)
+    "余额调整" -> Visual("⚖️", Gray)
     else -> Visual("✨", Gray)
 }
 

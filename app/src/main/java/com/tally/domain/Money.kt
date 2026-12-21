@@ -30,6 +30,20 @@ fun formatMinor(minor: Long): String {
 
 fun formatMinorNoSymbol(minor: Long): String = formatMinor(minor)
 
+/** 编辑框用：不带千分位，如 1234.56 */
+fun plainMinor(minor: Long): String {
+    val negative = minor < 0
+    val abs = if (negative) -minor else minor
+    val yuan = abs / 100
+    val cents = abs % 100
+    return buildString {
+        if (negative) append('-')
+        append(yuan)
+        append('.')
+        append(cents.toString().padStart(2, '0'))
+    }
+}
+
 /** 输入框文本 -> 分。保留两位小数，多余截断。 */
 fun parseDecimalToMinor(raw: String): Long? {
     val text = raw.trim()

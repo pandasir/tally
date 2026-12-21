@@ -7,7 +7,10 @@ import androidx.room.PrimaryKey
 
 /** 账户类型。支出 / 收入分类也是账户，这样转账、还款、报销都能退化成同一件事。 */
 enum class AccountType {
-    CASH, BANK, CREDIT, INVEST, RECEIVABLE, EXPENSE, INCOME;
+    CASH, BANK, CREDIT, INVEST, RECEIVABLE, EXPENSE, INCOME,
+
+    /** 虚拟权益账户，只用于给「余额调整」做对手方，不出现在账户列表和收支统计里 */
+    EQUITY;
 
     val isAsset: Boolean
         get() = this == CASH || this == BANK || this == INVEST || this == RECEIVABLE
