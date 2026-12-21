@@ -2,6 +2,8 @@ package com.tally.ui.record
 
 import android.app.DatePickerDialog
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -81,81 +83,87 @@ fun RecordScreen(viewModel: RecordViewModel, onClose: () -> Unit) {
         ) {
             KindRow(state.kind, viewModel::setKind)
 
-            AmountPanel(
-                expression = state.expression,
-                amountMinor = state.amountMinor,
-                error = state.error,
-            )
-
-            Spacer(Modifier.height(8.dp))
-
-            val from = state.accounts.firstOrNull { it.id == state.fromId }
-            val to = state.accounts.firstOrNull { it.id == state.toId }
-
-            SelectorRow(
-                label = when (state.kind) {
-                    TxnKind.EXPENSE -> "账户"
-                    TxnKind.INCOME -> "来源"
-                    else -> "转出"
-                },
-                value = from?.name ?: "选择",
-                onClick = { picker = PickerTarget.FROM },
-            )
-            SelectorRow(
-                label = when (state.kind) {
-                    TxnKind.EXPENSE -> "分类"
-                    TxnKind.INCOME -> "账户"
-                    else -> "转入"
-                },
-                value = to?.name ?: "选择",
-                onClick = { picker = PickerTarget.TO },
-            )
-
-            Spacer(Modifier.height(4.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState()),
             ) {
-                TextButton(
-                    onClick = {
-                        val cal = Calendar.getInstance().apply { timeInMillis = state.occurredAt }
-                        DatePickerDialog(
-                            context,
-                            { _, year, month, day ->
-                                val picked = Calendar.getInstance().apply {
-                                    timeInMillis = state.occurredAt
-                                    set(Calendar.YEAR, year)
-                                    set(Calendar.MONTH, month)
-                                    set(Calendar.DAY_OF_MONTH, day)
-                                }
-                                viewModel.setDate(picked.timeInMillis)
-                            },
-                            cal.get(Calendar.YEAR),
-                            cal.get(Calendar.MONTH),
-                            cal.get(Calendar.DAY_OF_MONTH),
-                        ).show()
-                    },
-                ) {
-                    Text(dateText(state.occurredAt))
-                }
-                Spacer(Modifier.weight(1f))
-                Text(
-                    text = "备注",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                AmountPanel(
+                    expression = state.expression,
+                    amountMinor = state.amountMinor,
+                    error = state.error,
                 )
+
+                Spacer(Modifier.height(8.dp))
+
+                val from = state.accounts.firstOrNull { it.id == state.fromId }
+                val to = state.accounts.firstOrNull { it.id == state.toId }
+
+                SelectorRow(
+                    label = when (state.kind) {
+                        TxnKind.EXPENSE -> "账户"
+                        TxnKind.INCOME -> "来源"
+                        else -> "转出"
+                    },
+                    value = from?.name ?: "选择",
+                    onClick = { picker = PickerTarget.FROM },
+                )
+                SelectorRow(
+                    label = when (state.kind) {
+                        TxnKind.EXPENSE -> "分类"
+                        TxnKind.INCOME -> "账户"
+                        else -> "转入"
+                    },
+                    value = to?.name ?: "选择",
+                    onClick = { picker = PickerTarget.TO },
+                )
+
+                Spacer(Modifier.height(4.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TextButton(
+                        onClick = {
+                            val cal = Calendar.getInstance().apply { timeInMillis = state.occurredAt }
+                            DatePickerDialog(
+                                context,
+                                { _, year, month, day ->
+                                    val picked = Calendar.getInstance().apply {
+                                        timeInMillis = state.occurredAt
+                                        set(Calendar.YEAR, year)
+                                        set(Calendar.MONTH, month)
+                                        set(Calendar.DAY_OF_MONTH, day)
+                                    }
+                                    viewModel.setDate(picked.timeInMillis)
+                                },
+                                cal.get(Calendar.YEAR),
+                                cal.get(Calendar.MONTH),
+                                cal.get(Calendar.DAY_OF_MONTH),
+                            ).show()
+                        },
+                    ) {
+                        Text(dateText(state.occurredAt))
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        text = "备注",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+
+                OutlinedTextField(
+                    value = state.note,
+                    onValueChange = viewModel::setNote,
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    placeholder = { Text("可选") },
+                )
+
+                Spacer(Modifier.height(8.dp))
             }
-
-            OutlinedTextField(
-                value = state.note,
-                onValueChange = viewModel::setNote,
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                placeholder = { Text("可选") },
-            )
-
-            Spacer(Modifier.weight(1f))
 
             Keypad(
                 onKey = viewModel::press,
@@ -175,7 +183,7 @@ fun RecordScreen(viewModel: RecordViewModel, onClose: () -> Unit) {
                 Text("保存", style = MaterialTheme.typography.titleMedium)
             }
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(8.dp))
         }
     }
 
