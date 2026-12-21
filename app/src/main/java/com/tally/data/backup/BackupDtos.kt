@@ -1,0 +1,47 @@
+package com.tally.data.backup
+
+import kotlinx.serialization.Serializable
+
+@Serializable
+data class BackupFile(
+    val version: Int = 1,
+    val exportedAt: Long = 0L,
+    val accounts: List<AccountDto> = emptyList(),
+    val transactions: List<TransactionDto> = emptyList(),
+    val postings: List<PostingDto> = emptyList(),
+)
+
+@Serializable
+data class AccountDto(
+    val id: Long,
+    val name: String,
+    val type: String,
+    val parentId: Long? = null,
+    val currency: String = "CNY",
+    val sortOrder: Int = 0,
+    val archived: Boolean = false,
+    val creditLimit: Long? = null,
+    val billDay: Int? = null,
+    val dueDay: Int? = null,
+)
+
+@Serializable
+data class TransactionDto(
+    val id: Long,
+    val occurredAt: Long,
+    val payee: String? = null,
+    val note: String? = null,
+    val kind: String,
+    val createdAt: Long = 0L,
+    val deletedAt: Long? = null,
+)
+
+@Serializable
+data class PostingDto(
+    val id: Long = 0L,
+    val txnId: Long,
+    val accountId: Long,
+    val amountMinor: Long,
+    val currency: String = "CNY",
+    val fxRate: Double? = null,
+)

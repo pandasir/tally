@@ -1,0 +1,92 @@
+package com.tally.data.db
+
+import androidx.room.Dao
+import androidx.room.Delete
+import androidx.room.Insert
+import androidx.room.Query
+import androidx.room.Update
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface AccountDao {
+    @Query("SELECT * FROM accounts ORDER BY sortOrder, id")
+    fun observeAll(): Flow<List<AccountEntity>>
+
+    @Query("SELECT * FROM accounts ORDER BY sortOrder, id")
+    suspend fun all(): List<AccountEntity>
+
+    @Query("SELECT * FROM accounts WHERE id = :id")
+    suspend fun byId(id: Long): AccountEntity?
+
+    @Query("SELECT COUNT(*) FROM accounts")
+    suspend fun count(): Int
+
+    @Insert
+    suspend fun insert(item: AccountEntity): Long
+
+    @Insert
+    suspend fun insertAll(items: List<AccountEntity>)
+
+    @Update
+    suspend fun update(item: AccountEntity)
+
+    @Delete
+    suspend fun delete(item: AccountEntity)
+
+    @Query("UPDATE accounts SET archived = :archived WHERE id = :id")
+    suspend fun setArchived(id: Long, archived: Boolean)
+}
+
+@Dao
+interface TransactionDao {
+    @Query("SELECT * FROM transactions WHERE deletedAt IS NULL ORDER BY occurredAt DESC, id DESC")
+    fun observeAll(): Flow<List<TransactionEntity>>
+
+    @Query("SELECT * FROM transactions WHERE deletedAt IS NULL ORDER BY occurredAt DESC, id DESC LIMIT :limit")
+    fun observeRecent(limit: Int): Flow<List<TransactionEntity>>
+
+    @Query("SELECT * FROM transactions ORDER BY occurredAt DESC, id DESC")
+    suspend fun all(): List<TransactionEntity>
+
+    @Query("SELECT * FROM transactions WHERE id = :id")
+    suspend fun byId(id: Long): TransactionEntity?
+
+    @Insert
+    suspend fun insert(item: TransactionEntity): Long
+
+    @Insert
+    suspend fun insertAll(items: List<TransactionEntity>)
+
+    @Query("UPDATE transactions SET deletedAt = :ts WHERE id = :id")
+    suspend fun softDelete(id: Long, ts: Long)
+
+    @Query("UPDATE transactions SET deletedAt = NULL WHERE id = :id")
+    suspend fun restore(id: Long)
+}
+
+@Dao
+interface PostingDao {
+    @Query("SELECT p.* FROM postings p INNER JOIN transactions t ON t.id = p.txnId WHERE t.deletedAt IS NULL")
+    fun observeAll(): Flow<List<PostingEntity>>
+
+    @Query("SELECT * FROM postings")
+    suspend fun all(): List<PostingEntity>
+
+    @Query("SELECT * FROM postings WHERE txnId = :txnId")
+    suspend fun byTxn(txnId: Long): List<PostingEntity>
+
+    @Insert
+    suspend fun insertAll(items: List<PostingEntity>)
+
+    @Query("DELETE FROM postings WHERE txnId = :txnId")
+    suspend fun deleteByTxn(txnId: Long)
+}
+
+@Dao
+interface SnapshotDao {
+    @Query("SELECT * FROM net_worth_snapshots ORDER BY date")
+    fun observeAll(): Flow<List<NetWorthSnapshotEntity>>
+
+    @Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
+    suspend fun upsert(item: NetWorthSnapshotEntity)
+}
