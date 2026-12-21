@@ -1,6 +1,8 @@
 package com.tally.ui.accounts
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -9,8 +11,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -22,12 +26,14 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.tally.domain.formatMinor
-import com.tally.ui.components.LabelValue
+import com.tally.ui.components.CategoryBadge
+import com.tally.ui.components.NetWorthCard
 import com.tally.ui.components.SectionCard
+import com.tally.ui.components.accountVisual
 import com.tally.ui.components.money
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -36,86 +42,96 @@ fun AccountsScreen(viewModel: AccountsViewModel) {
     val state by viewModel.state.collectAsState()
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("账户") }) },
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(
+                        text = "账户",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                    )
+                },
+            )
+        },
     ) { padding ->
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            item { NetWorthCard(state.netWorth) }
+
+            item {
+                Text(
+                    text = "资产",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(top = 6.dp, start = 4.dp),
+                )
+            }
+
             item {
                 SectionCard {
-                    Text(
-                        text = "净资产",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        text = money(state.netWorth.net),
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    Row(Modifier.fillMaxWidth()) {
-                        LabelValue("总资产", money(state.netWorth.assets), Modifier.weight(1f))
-                        LabelValue(
-                            "总负债",
-                            money(state.netWorth.liabilities),
-                            Modifier.weight(1f),
-                            valueColor = MaterialTheme.colorScheme.error,
+                    if (state.assets.isEmpty()) {
+                        Text(
+                            text = "还没有资产账户",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else {
+                        state.assets.forEachIndexed { index, row ->
+                            if (index > 0) {
+                                HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                CategoryBadge(accountVisual(row.account))
+                                Spacer(Modifier.width(12.dp))
+                                Text(
+                                    text = row.account.name,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = FontWeight.Medium,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Text(
+                                    text = money(row.amountMinor),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            item {
+                Text(
+                    text = "负债",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(top = 6.dp, start = 4.dp),
+                )
+            }
+
+            if (state.liabilities.isEmpty()) {
+                item {
+                    SectionCard {
+                        Text(
+                            text = "没有负债，挺好",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
-            }
-
-            item { SectionHeader("资产") }
-
-            if (state.assets.isEmpty()) {
-                item { EmptyHint("还没有资产账户") }
             } else {
-                items(state.assets, key = { "a" + it.account.id }) { row ->
-                    AccountLine(
-                        name = row.account.name,
-                        amount = money(row.amountMinor),
-                        hint = null,
-                    )
-                    HorizontalDivider(
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                    )
-                }
-            }
-
-            item { SectionHeader("负债") }
-
-            if (state.liabilities.isEmpty()) {
-                item { EmptyHint("没有负债，挺好") }
-            } else {
-                items(state.liabilities, key = { "l" + it.account.id }) { row ->
-                    val hint = buildString {
-                        if (row.availableMinor != null) {
-                            append("可用 ").append(formatMinor(row.availableMinor))
-                        }
-                        if (row.billDay != null) {
-                            if (isNotEmpty()) append("    ")
-                            append("账单日 ").append(row.billDay).append(" 号")
-                        }
-                        if (row.dueDay != null) {
-                            append("   还款日 ").append(row.dueDay).append(" 号")
-                        }
-                    }
-                    AccountLine(
-                        name = row.account.name,
-                        amount = money(row.amountMinor),
-                        hint = hint.ifBlank { null },
-                        amountColor = MaterialTheme.colorScheme.error,
-                    )
-                    HorizontalDivider(
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                    )
+                items(state.liabilities, key = { it.account.id }) { row ->
+                    LiabilityCard(row)
                 }
             }
         }
@@ -123,57 +139,82 @@ fun AccountsScreen(viewModel: AccountsViewModel) {
 }
 
 @Composable
-private fun SectionHeader(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.padding(top = 8.dp, bottom = 2.dp),
-    )
-}
-
-@Composable
-private fun EmptyHint(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(vertical = 12.dp),
-    )
-}
-
-@Composable
-private fun AccountLine(
-    name: String,
-    amount: String,
-    hint: String?,
-    amountColor: Color = MaterialTheme.colorScheme.onSurface,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = name,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Medium,
-            )
-            if (!hint.isNullOrBlank()) {
+private fun LiabilityCard(row: AccountRow) {
+    SectionCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            CategoryBadge(accountVisual(row.account))
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
                 Text(
-                    text = hint,
-                    style = MaterialTheme.typography.bodySmall,
+                    text = row.account.name,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Medium,
+                )
+                Text(
+                    text = "欠款",
+                    style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            Text(
+                text = money(row.amountMinor),
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.error,
+            )
         }
-        Text(
-            text = amount,
-            style = MaterialTheme.typography.bodyLarge,
-            fontWeight = FontWeight.SemiBold,
-            color = amountColor,
-        )
+
+        val limit = row.creditLimit
+        if (limit != null && limit > 0) {
+            val used = (row.amountMinor.toFloat() / limit.toFloat()).coerceIn(0f, 1f)
+            Spacer(Modifier.height(14.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(used)
+                        .height(6.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (used > 0.8f) MaterialTheme.colorScheme.error
+                            else MaterialTheme.colorScheme.primary,
+                        ),
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth()) {
+                Text(
+                    text = "可用 " + formatMinor(row.availableMinor ?: 0L),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = buildString {
+                        row.billDay?.let { append("账单日 ").append(it).append(" 号") }
+                        if (row.billDay != null && row.dueDay != null) append(" · ")
+                        row.dueDay?.let { append("还款日 ").append(it).append(" 号") }
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        } else if (row.billDay != null || row.dueDay != null) {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = buildString {
+                    row.billDay?.let { append("账单日 ").append(it).append(" 号") }
+                    if (row.billDay != null && row.dueDay != null) append(" · ")
+                    row.dueDay?.let { append("还款日 ").append(it).append(" 号") }
+                },
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
