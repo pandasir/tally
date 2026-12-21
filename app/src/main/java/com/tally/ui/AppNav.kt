@@ -15,15 +15,21 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import com.tally.data.db.TxnKind
 import com.tally.di.AppContainer
 import com.tally.ui.accounts.AccountsScreen
 import com.tally.ui.accounts.AccountsViewModel
@@ -41,7 +47,9 @@ object Routes {
     const val DETAIL = "detail"
     const val ACCOUNTS = "accounts"
     const val SETTINGS = "settings"
-    const val RECORD = "record"
+    const val RECORD_ROUTE = "record?kind={kind}"
+
+    fun record(kind: TxnKind = TxnKind.EXPENSE): String = "record?kind=${kind.name}"
 }
 
 private data class Tab(val route: String, val label: String, val icon: ImageVector)
@@ -54,11 +62,26 @@ private val tabs = listOf(
 )
 
 @Composable
-fun AppNav(container: AppContainer) {
+fun AppNav(
+    container: AppContainer,
+    shortcutKind: kotlinx.coroutines.flow.StateFlow<TxnKind?>? = null,
+    onShortcutHandled: () -> Unit = {},
+) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
     val showBar = tabs.any { it.route == currentRoute }
+
+    // 桌面图标快捷方式：带类型直接进入记账页
+    val fallbackShortcut = remember { kotlinx.coroutines.flow.MutableStateFlow<TxnKind?>(null) }
+    val pendingShortcut by (shortcutKind ?: fallbackShortcut).collectAsState()
+    LaunchedEffect(pendingShortcut) {
+        val kind = pendingShortcut
+        if (kind != null) {
+            navController.navigate(Routes.record(kind))
+            onShortcutHandled()
+        }
+    }
 
     Scaffold(
         bottomBar = {
@@ -104,7 +127,7 @@ fun AppNav(container: AppContainer) {
             composable(Routes.HOME) {
                 HomeScreen(
                     viewModel = viewModel(factory = container.viewModelFactory),
-                    onAdd = { navController.navigate(Routes.RECORD) },
+                    onAdd = { navController.navigate(Routes.record()) },
                     onSeeAll = { navController.navigate(Routes.DETAIL) },
                 )
             }
@@ -120,8 +143,20 @@ fun AppNav(container: AppContainer) {
                 val vm: SettingsViewModel = viewModel(factory = container.viewModelFactory)
                 SettingsScreen(vm)
             }
-            composable(Routes.RECORD) {
+            composable(
+                route = Routes.RECORD_ROUTE,
+                arguments = listOf(
+                    navArgument("kind") {
+                        type = NavType.StringType
+                        defaultValue = TxnKind.EXPENSE.name
+                    },
+                ),
+            ) { entry ->
+                val kindArg = entry.arguments?.getString("kind") ?: TxnKind.EXPENSE.name
                 val vm: RecordViewModel = viewModel(factory = container.viewModelFactory)
+                LaunchedEffect(kindArg) {
+                    runCatching { TxnKind.valueOf(kindArg) }.getOrNull()?.let(vm::setKind)
+                }
                 RecordScreen(vm, onClose = { navController.popBackStack() })
             }
         }

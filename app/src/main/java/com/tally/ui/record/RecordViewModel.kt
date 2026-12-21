@@ -54,11 +54,16 @@ class RecordViewModel(private val repository: LedgerRepository) : ViewModel() {
     init {
         viewModelScope.launch {
             repository.snapshot.collect { snapshot ->
+                if (snapshot.accounts.isEmpty()) return@collect
                 _state.update { current ->
                     if (!seeded) {
                         seeded = true
                         val (from, to) = defaultsFor(current.kind, snapshot)
-                        current.copy(accounts = snapshot.accounts, fromId = from, toId = to)
+                        current.copy(
+                            accounts = snapshot.accounts,
+                            fromId = current.fromId ?: from,
+                            toId = current.toId ?: to,
+                        )
                     } else {
                         current.copy(accounts = snapshot.accounts)
                     }
@@ -106,6 +111,7 @@ class RecordViewModel(private val repository: LedgerRepository) : ViewModel() {
         _state.update { it.copy(kind = kind, error = null) }
         viewModelScope.launch {
             val snapshot = repository.loadAll()
+            if (snapshot.accounts.isEmpty()) return@launch
             val (from, to) = defaultsFor(kind, snapshot)
             _state.update { it.copy(fromId = from, toId = to) }
         }

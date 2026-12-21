@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_expense"
+        android:shortcutId="record_expense"
+        android:shortcutLongLabel="@string/shortcut_expense_long"
+        android:shortcutShortLabel="@string/shortcut_expense_short">
+        <intent
+            android:action="com.tally.action.QUICK_RECORD"
+            android:targetClass="com.tally.MainActivity"
+            android:targetPackage="com.tally">
+            <extra
+                android:name="shortcut_kind"
+                android:value="EXPENSE" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_income"
+        android:shortcutId="record_income"
+        android:shortcutLongLabel="@string/shortcut_income_long"
+        android:shortcutShortLabel="@string/shortcut_income_short">
+        <intent
+            android:action="com.tally.action.QUICK_RECORD"
+            android:targetClass="com.tally.MainActivity"
+            android:targetPackage="com.tally">
+            <extra
+                android:name="shortcut_kind"
+                android:value="INCOME" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_transfer"
+        android:shortcutId="record_transfer"
+        android:shortcutLongLabel="@string/shortcut_transfer_long"
+        android:shortcutShortLabel="@string/shortcut_transfer_short">
+        <intent
+            android:action="com.tally.action.QUICK_RECORD"
+            android:targetClass="com.tally.MainActivity"
+            android:targetPackage="com.tally">
+            <extra
+                android:name="shortcut_kind"
+                android:value="TRANSFER" />
+        </intent>
+    </shortcut>
+
+</shortcuts>
