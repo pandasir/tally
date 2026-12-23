@@ -1,27 +1,37 @@
 package com.tally.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -43,6 +53,12 @@ import com.tally.ui.record.RecordScreen
 import com.tally.ui.record.RecordViewModel
 import com.tally.ui.settings.SettingsScreen
 import com.tally.ui.settings.SettingsViewModel
+import zed.rainxch.rikkaui.components.ui.icon.Icon
+import zed.rainxch.rikkaui.components.ui.navigationbar.NavigationBar
+import zed.rainxch.rikkaui.components.ui.navigationbar.NavigationBarItem
+import zed.rainxch.rikkaui.components.ui.text.Text
+import zed.rainxch.rikkaui.components.ui.text.TextVariant
+import zed.rainxch.rikkaui.foundation.RikkaTheme
 
 object Routes {
     const val HOME = "home"
@@ -63,7 +79,7 @@ private data class Tab(val route: String, val label: String, val icon: ImageVect
 private val tabs = listOf(
     Tab(Routes.HOME, "首页", Icons.Default.Home),
     Tab(Routes.DETAIL, "明细", Icons.AutoMirrored.Filled.List),
-    Tab(Routes.ACCOUNTS, "账户", Icons.Default.Person),
+    Tab(Routes.ACCOUNTS, "账户", Icons.Default.AccountBalanceWallet),
     Tab(Routes.SETTINGS, "设置", Icons.Default.Settings),
 )
 
@@ -77,6 +93,7 @@ fun AppNav(
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
     val showBar = tabs.any { it.route == currentRoute }
+    val colors = RikkaTheme.colors
 
     // 桌面图标快捷方式：带类型直接进入记账页
     val fallbackShortcut = remember { kotlinx.coroutines.flow.MutableStateFlow<TxnKind?>(null) }
@@ -90,34 +107,68 @@ fun AppNav(
     }
 
     Scaffold(
+        containerColor = colors.background,
         bottomBar = {
             if (showBar) {
-                NavigationBar(
-                    containerColor = MaterialTheme.colorScheme.background,
-                    tonalElevation = 0.dp,
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(colors.background)
+                        .navigationBarsPadding(),
                 ) {
-                    tabs.forEach { tab ->
-                        NavigationBarItem(
-                            selected = currentRoute == tab.route,
-                            onClick = {
-                                if (currentRoute != tab.route) {
-                                    navController.navigate(tab.route) {
-                                        popUpTo(Routes.HOME) { saveState = true }
-                                        launchSingleTop = true
-                                        restoreState = true
+                    NavigationBar {
+                        tabs.take(2).forEach { tab ->
+                            TallyTabItem(
+                                tab = tab,
+                                selected = currentRoute == tab.route,
+                                onClick = {
+                                    if (currentRoute != tab.route) {
+                                        navController.navigate(tab.route) {
+                                            popUpTo(Routes.HOME) { saveState = true }
+                                            launchSingleTop = true
+                                            restoreState = true
+                                        }
                                     }
-                                }
-                            },
-                            icon = { Icon(tab.icon, contentDescription = tab.label) },
-                            label = { Text(tab.label) },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                selectedTextColor = MaterialTheme.colorScheme.primary,
-                                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            ),
-                        )
+                                },
+                            )
+                        }
+
+                        Box(
+                            modifier = Modifier.weight(1f),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(46.dp)
+                                    .clip(CircleShape)
+                                    .background(colors.primary)
+                                    .clickable { navController.navigate(Routes.record()) },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Add,
+                                    contentDescription = "记一笔",
+                                    tint = colors.onPrimary,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                            }
+                        }
+
+                        tabs.drop(2).forEach { tab ->
+                            TallyTabItem(
+                                tab = tab,
+                                selected = currentRoute == tab.route,
+                                onClick = {
+                                    if (currentRoute != tab.route) {
+                                        navController.navigate(tab.route) {
+                                            popUpTo(Routes.HOME) { saveState = true }
+                                            launchSingleTop = true
+                                            restoreState = true
+                                        }
+                                    }
+                                },
+                            )
+                        }
                     }
                 }
             }
@@ -184,4 +235,39 @@ fun AppNav(
             }
         }
     }
+}
+
+@Composable
+private fun RowScope.TallyTabItem(
+    tab: Tab,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val colors = RikkaTheme.colors
+    val tint = if (selected) colors.onBackground else colors.onMuted
+    NavigationBarItem(
+        selected = selected,
+        onClick = onClick,
+        modifier = Modifier.weight(1f),
+        icon = {
+            Icon(
+                imageVector = tab.icon,
+                contentDescription = tab.label,
+                tint = tint,
+                modifier = Modifier.size(21.dp),
+            )
+        },
+        label = {
+            Text(
+                text = tab.label,
+                variant = TextVariant.Small,
+                color = tint,
+                style = TextStyle(
+                    fontSize = 11.sp,
+                    lineHeight = 14.sp,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                ),
+            )
+        },
+    )
 }

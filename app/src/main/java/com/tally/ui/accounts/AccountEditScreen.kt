@@ -1,7 +1,9 @@
 package com.tally.ui.accounts
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -13,23 +15,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -37,12 +26,30 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.tally.data.db.AccountType
-import com.tally.ui.components.SectionCard
+import com.tally.ui.components.TallyCard
+import zed.rainxch.rikkaui.components.ui.alertdialog.AlertDialog
+import zed.rainxch.rikkaui.components.ui.alertdialog.AlertDialogAction
+import zed.rainxch.rikkaui.components.ui.alertdialog.AlertDialogActionVariant
+import zed.rainxch.rikkaui.components.ui.alertdialog.AlertDialogCancel
+import zed.rainxch.rikkaui.components.ui.alertdialog.AlertDialogFooter
+import zed.rainxch.rikkaui.components.ui.alertdialog.AlertDialogHeader
+import zed.rainxch.rikkaui.components.ui.button.Button
+import zed.rainxch.rikkaui.components.ui.button.ButtonSize
+import zed.rainxch.rikkaui.components.ui.button.ButtonVariant
+import zed.rainxch.rikkaui.components.ui.button.IconButton
+import zed.rainxch.rikkaui.components.ui.input.Input
+import zed.rainxch.rikkaui.components.ui.text.Text
+import zed.rainxch.rikkaui.components.ui.text.TextVariant
+import zed.rainxch.rikkaui.foundation.RikkaTheme
 
 private val typeOptions = listOf(
     AccountType.CASH to "现金",
@@ -52,7 +59,6 @@ private val typeOptions = listOf(
     AccountType.RECEIVABLE to "应收款",
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AccountEditScreen(
     viewModel: AccountEditViewModel,
@@ -60,6 +66,7 @@ fun AccountEditScreen(
     onClose: () -> Unit,
 ) {
     val state by viewModel.state.collectAsState()
+    val colors = RikkaTheme.colors
     var confirmDelete by remember { mutableStateOf(false) }
 
     LaunchedEffect(accountId) { viewModel.load(accountId) }
@@ -67,52 +74,60 @@ fun AccountEditScreen(
         if (state.saved || state.deleted) onClose()
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = if (state.isNew) "添加账户" else "编辑账户",
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onClose) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
-                    }
-                },
+    Column(modifier = Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 12.dp, end = 20.dp, top = 6.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(
+                icon = Icons.AutoMirrored.Filled.ArrowBack,
+                contentDescription = "返回",
+                onClick = onClose,
+                variant = ButtonVariant.Ghost,
             )
-        },
-    ) { padding ->
-        if (!state.loaded) return@Scaffold
+            Spacer(Modifier.width(4.dp))
+            Text(
+                text = if (state.isNew) "添加账户" else "编辑账户",
+                variant = TextVariant.H4,
+                color = colors.onBackground,
+                style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.SemiBold),
+            )
+        }
+
+        if (!state.loaded) return@Column
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(horizontal = 20.dp)
+                .padding(top = 8.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            SectionCard {
-                OutlinedTextField(
+            TallyCard {
+                Text(
+                    text = "名称",
+                    variant = TextVariant.Muted,
+                    style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium),
+                )
+                Spacer(Modifier.height(6.dp))
+                Input(
                     value = state.name,
                     onValueChange = viewModel::setName,
                     modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    label = { Text("名称") },
-                    placeholder = { Text("例如：招行储蓄卡") },
-                    shape = RoundedCornerShape(14.dp),
+                    placeholder = "例如：招行储蓄卡",
                 )
 
                 Spacer(Modifier.height(14.dp))
 
                 Text(
                     text = "类型",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    variant = TextVariant.Muted,
+                    style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium),
                 )
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(8.dp))
 
                 TypeChips(
                     selected = state.type,
@@ -120,21 +135,19 @@ fun AccountEditScreen(
                 )
             }
 
-            SectionCard {
+            TallyCard {
                 Text(
-                    text = if (state.isCredit) "当前欠款" else "当前余额",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    text = if (state.isCredit) "当前欠款（元）" else "当前余额（元）",
+                    variant = TextVariant.Muted,
+                    style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium),
                 )
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
+                Input(
                     value = state.balanceText,
                     onValueChange = viewModel::setBalance,
                     modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    prefix = { Text("¥ ") },
+                    placeholder = "0.00",
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    shape = RoundedCornerShape(14.dp),
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
@@ -143,57 +156,49 @@ fun AccountEditScreen(
                     } else {
                         "修改后会自动生成一条「余额调整」记录，不计入收支"
                     },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    variant = TextVariant.Muted,
+                    style = TextStyle(fontSize = 12.sp, lineHeight = 17.sp),
                 )
             }
 
             if (state.isCredit) {
-                SectionCard {
+                TallyCard {
                     Text(
                         text = "信用卡信息",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
+                        variant = TextVariant.P,
+                        color = colors.onBackground,
+                        style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
                     )
                     Spacer(Modifier.height(10.dp))
-                    OutlinedTextField(
+                    Input(
                         value = state.creditLimitText,
                         onValueChange = viewModel::setCreditLimit,
                         modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        label = { Text("额度（可选）") },
-                        prefix = { Text("¥ ") },
+                        placeholder = "额度（元，可选）",
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        shape = RoundedCornerShape(14.dp),
                     )
                     Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedTextField(
+                        Input(
                             value = state.billDayText,
                             onValueChange = viewModel::setBillDay,
                             modifier = Modifier.weight(1f),
-                            singleLine = true,
-                            label = { Text("账单日") },
-                            placeholder = { Text("1-31") },
+                            placeholder = "账单日 1-31",
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            shape = RoundedCornerShape(14.dp),
                         )
-                        OutlinedTextField(
+                        Input(
                             value = state.dueDayText,
                             onValueChange = viewModel::setDueDay,
                             modifier = Modifier.weight(1f),
-                            singleLine = true,
-                            label = { Text("还款日") },
-                            placeholder = { Text("1-31") },
+                            placeholder = "还款日 1-31",
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            shape = RoundedCornerShape(14.dp),
                         )
                     }
                     Spacer(Modifier.height(8.dp))
                     Text(
                         text = "留空表示不设置",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        variant = TextVariant.Muted,
+                        style = TextStyle(fontSize = 12.sp),
                     )
                 }
             }
@@ -201,74 +206,94 @@ fun AccountEditScreen(
             if (state.error != null) {
                 Text(
                     text = state.error.orEmpty(),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(horizontal = 4.dp),
+                    variant = TextVariant.Muted,
+                    color = colors.destructive,
+                    modifier = Modifier.padding(horizontal = 2.dp),
+                    style = TextStyle(fontSize = 12.sp),
                 )
             }
 
             Button(
+                text = "保存",
                 onClick = viewModel::save,
-                shape = RoundedCornerShape(16.dp),
+                variant = ButtonVariant.Default,
+                size = ButtonSize.Lg,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp),
-            ) {
-                Text("保存", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            }
+                    .height(50.dp),
+            )
 
             if (!state.isNew) {
-                TextButton(
+                Button(
+                    text = "删除账户",
                     onClick = { confirmDelete = true },
+                    variant = ButtonVariant.Destructive,
+                    size = ButtonSize.Default,
                     modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text("删除账户", color = MaterialTheme.colorScheme.error)
-                }
+                )
             }
-
-            Spacer(Modifier.height(16.dp))
         }
     }
 
     if (confirmDelete) {
         AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            title = { Text("删除「${state.name}」？") },
-            text = {
-                Text(
-                    if (state.hasRecords) {
-                        "这个账户下已有记账记录，删除后这些记录也会一起删除，无法恢复。"
-                    } else {
-                        "删除后无法恢复。"
+            open = true,
+            onDismiss = { confirmDelete = false },
+            onConfirm = {
+                confirmDelete = false
+                viewModel.delete()
+            },
+        ) {
+            AlertDialogHeader(
+                title = "删除「${state.name}」？",
+                description = if (state.hasRecords) {
+                    "这个账户下已有记账记录，删除后这些记录也会一起删除，无法恢复。"
+                } else {
+                    "删除后无法恢复。"
+                },
+            )
+            AlertDialogFooter {
+                AlertDialogCancel(onClick = { confirmDelete = false }, text = "取消")
+                AlertDialogAction(
+                    text = "删除",
+                    onClick = {
+                        confirmDelete = false
+                        viewModel.delete()
                     },
+                    variant = AlertDialogActionVariant.Destructive,
                 )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmDelete = false
-                    viewModel.delete()
-                }) { Text("删除", color = MaterialTheme.colorScheme.error) }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmDelete = false }) { Text("取消") }
-            },
-        )
+            }
+        }
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TypeChips(selected: AccountType, onPick: (AccountType) -> Unit) {
+    val colors = RikkaTheme.colors
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         typeOptions.forEach { (type, label) ->
-            FilterChip(
-                selected = selected == type,
-                onClick = { onPick(type) },
-                label = { Text(label) },
-            )
+            val isSelected = selected == type
+            Box(
+                modifier = Modifier
+                    .clip(RikkaTheme.shapes.md)
+                    .background(if (isSelected) colors.primary else colors.muted)
+                    .clickable { onPick(type) }
+                    .padding(horizontal = 14.dp, vertical = 9.dp),
+            ) {
+                Text(
+                    text = label,
+                    variant = TextVariant.Small,
+                    color = if (isSelected) colors.onPrimary else colors.onSecondary,
+                    style = TextStyle(
+                        fontSize = 13.sp,
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                    ),
+                )
+            }
         }
     }
 }

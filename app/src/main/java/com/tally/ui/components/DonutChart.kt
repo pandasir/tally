@@ -3,7 +3,6 @@ package com.tally.ui.components
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -14,6 +13,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import zed.rainxch.rikkaui.foundation.RikkaTheme
 
 data class DonutSlice(val value: Float, val color: Color)
 
@@ -24,7 +24,7 @@ fun DonutChart(
     stroke: Dp = 18.dp,
     center: @Composable () -> Unit = {},
 ) {
-    val trackColor = MaterialTheme.colorScheme.surfaceVariant
+    val trackColor = RikkaTheme.colors.muted
     val total = slices.sumOf { it.value.toDouble() }.toFloat()
 
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
@@ -45,7 +45,7 @@ fun DonutChart(
                     style = Stroke(width = strokePx),
                 )
             } else {
-                val gap = if (slices.size > 1) 3f else 0f
+                val gap = if (slices.size > 1) 8f else 0f
                 var start = -90f
                 slices.forEach { slice ->
                     val sweep = 360f * (slice.value / total)
@@ -56,7 +56,7 @@ fun DonutChart(
                         useCenter = false,
                         topLeft = topLeft,
                         size = arcSize,
-                        style = Stroke(width = strokePx, cap = StrokeCap.Butt),
+                        style = Stroke(width = strokePx, cap = StrokeCap.Round),
                     )
                     start += sweep
                 }

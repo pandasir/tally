@@ -1,106 +1,95 @@
 package com.tally.ui.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Shapes
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import zed.rainxch.rikkaui.foundation.LocalContentColor as RikkaLocalContentColor
+import zed.rainxch.rikkaui.foundation.RikkaPalettes
+import zed.rainxch.rikkaui.foundation.RikkaTheme
+import zed.rainxch.rikkaui.foundation.rikkaShapes
+import zed.rainxch.rikkaui.foundation.rikkaTypography
 
-// ---------------------------------------------------------------- 色板
-// 深色为主：墨绿底 + 薄荷绿主色 + 金色点缀
-// 浅色：暖纸底 + 深绿主色
+// ─────────────────────────────────────────────────────────────
+// RikkaUI 极简白底主题
+// Zinc 中性灰阶 + 纯白底 + 近黑主色，shadcn/ui v4 风格
+// ─────────────────────────────────────────────────────────────
 
 object TallyColors {
-    // 深色
-    val DarkBg = Color(0xFF0C0F0D)
-    val DarkSurface = Color(0xFF151A17)
-    val DarkSurfaceHigh = Color(0xFF1E2521)
-    val DarkOutline = Color(0xFF2A332E)
-    val Mint = Color(0xFF6EE7A8)
-    val MintDim = Color(0xFF9BE8BF)
-    val Gold = Color(0xFFF0C36D)
-    val Sky = Color(0xFF8FC2FF)
-    val DarkText = Color(0xFFEAF0EC)
-    val DarkTextDim = Color(0xFF93A29A)
-    val Coral = Color(0xFFFF7A72)
+    /** 环形图 / 分类占比色板：黑白灰为骨，少量低饱和彩色点缀。 */
+    val Chart: List<Color> = listOf(
+        Color(0xFF18181B),
+        Color(0xFF22C55E),
+        Color(0xFFF59E0B),
+        Color(0xFF3B82F6),
+        Color(0xFFA1A1AA),
+        Color(0xFF8B5CF6),
+        Color(0xFFEF4444),
+        Color(0xFF14B8A6),
+    )
 
-    // 浅色
-    val LightBg = Color(0xFFF4F1E9)
-    val LightSurface = Color(0xFFFFFFFF)
-    val LightSurfaceHigh = Color(0xFFEDE8DD)
-    val LightOutline = Color(0xFFE2DBCD)
-    val Forest = Color(0xFF1E6B4B)
-    val LightText = Color(0xFF16201A)
-    val LightTextDim = Color(0xFF6C7A71)
-    val Brick = Color(0xFFB3402F)
+    /** 白底上更清晰的正向数字绿。 */
+    val Positive = Color(0xFF16A34A)
+
+    /** 白底上的负向数字红。 */
+    val Negative = Color(0xFFDC2626)
+
+    /** 卡片内浅灰填充（分类图标底、键帽等）。 */
+    val MutedFill = Color(0xFFF4F4F5)
 }
 
-private val DarkScheme = darkColorScheme(
-    primary = TallyColors.Mint,
-    onPrimary = Color(0xFF05281A),
-    primaryContainer = Color(0xFF1B4A35),
-    onPrimaryContainer = Color(0xFFC9F5DD),
-    secondary = TallyColors.Gold,
-    onSecondary = Color(0xFF3B2B00),
-    secondaryContainer = Color(0xFF3A2F12),
-    onSecondaryContainer = Color(0xFFFFE2A6),
-    tertiary = TallyColors.Sky,
-    onTertiary = Color(0xFF0B2A47),
-    background = TallyColors.DarkBg,
-    onBackground = TallyColors.DarkText,
-    surface = TallyColors.DarkSurface,
-    onSurface = TallyColors.DarkText,
-    surfaceVariant = TallyColors.DarkSurfaceHigh,
-    onSurfaceVariant = TallyColors.DarkTextDim,
-    outline = TallyColors.DarkOutline,
-    outlineVariant = TallyColors.DarkOutline,
-    error = TallyColors.Coral,
-    onError = Color(0xFF3A0B08),
-)
-
-private val LightScheme = lightColorScheme(
-    primary = TallyColors.Forest,
-    onPrimary = Color.White,
-    primaryContainer = Color(0xFFD3EFDD),
-    onPrimaryContainer = Color(0xFF0B2E1D),
-    secondary = Color(0xFF8A6A1F),
-    onSecondary = Color.White,
-    secondaryContainer = Color(0xFFF6E7BD),
-    onSecondaryContainer = Color(0xFF3B2B00),
-    tertiary = Color(0xFF2F5F8F),
-    onTertiary = Color.White,
-    background = TallyColors.LightBg,
-    onBackground = TallyColors.LightText,
-    surface = TallyColors.LightSurface,
-    onSurface = TallyColors.LightText,
-    surfaceVariant = TallyColors.LightSurfaceHigh,
-    onSurfaceVariant = TallyColors.LightTextDim,
-    outline = TallyColors.LightOutline,
-    outlineVariant = TallyColors.LightOutline,
-    error = TallyColors.Brick,
-    onError = Color.White,
-)
-
-private val TallyShapes = Shapes(
-    extraSmall = RoundedCornerShape(8.dp),
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(18.dp),
-    large = RoundedCornerShape(24.dp),
-    extraLarge = RoundedCornerShape(30.dp),
+/** Material 3 兜底配色，与 ZincLight 对齐，供仍使用 M3 的零星组件（Scaffold 等）保持一致。 */
+private val M3FallbackScheme = lightColorScheme(
+    primary = Color(0xFF18181B),
+    onPrimary = Color(0xFFFAFAFA),
+    primaryContainer = Color(0xFFF4F4F5),
+    onPrimaryContainer = Color(0xFF18181B),
+    secondary = Color(0xFF71717A),
+    onSecondary = Color(0xFFFAFAFA),
+    secondaryContainer = Color(0xFFF4F4F5),
+    onSecondaryContainer = Color(0xFF18181B),
+    tertiary = Color(0xFF3B82F6),
+    onTertiary = Color(0xFFFAFAFA),
+    background = Color.White,
+    onBackground = Color(0xFF09090B),
+    surface = Color.White,
+    onSurface = Color(0xFF09090B),
+    surfaceVariant = Color(0xFFF4F4F5),
+    onSurfaceVariant = Color(0xFF71717A),
+    surfaceContainerLowest = Color.White,
+    surfaceContainerLow = Color.White,
+    surfaceContainer = Color.White,
+    surfaceContainerHigh = Color.White,
+    surfaceContainerHighest = Color(0xFFF4F4F5),
+    outline = Color(0xFFE4E4E7),
+    outlineVariant = Color(0xFFF4F4F5),
+    error = Color(0xFFEF4444),
+    onError = Color(0xFFFAFAFA),
+    errorContainer = Color(0xFFFEE2E2),
+    onErrorContainer = Color(0xFFDC2626),
+    scrim = Color.Black,
 )
 
 @Composable
 fun TallyTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit,
 ) {
-    MaterialTheme(
-        colorScheme = if (darkTheme) DarkScheme else LightScheme,
-        shapes = TallyShapes,
-        content = content,
-    )
+    val colors = RikkaPalettes.ZincLight
+    RikkaTheme(
+        colors = colors,
+        typography = rikkaTypography(),
+        shapes = rikkaShapes(radius = 14.dp),
+    ) {
+        MaterialTheme(colorScheme = M3FallbackScheme) {
+            CompositionLocalProvider(
+                // 让 RikkaUI Text 的 Muted/Lead 变体回退到主题的 onMuted 色
+                RikkaLocalContentColor provides Color.Unspecified,
+                androidx.compose.material3.LocalContentColor provides colors.onBackground,
+            ) {
+                content()
+            }
+        }
+    }
 }
