@@ -36,7 +36,7 @@ import zed.rainxch.rikkaui.foundation.RikkaTheme
 fun NetWorthCard(netWorth: NetWorth, modifier: Modifier = Modifier) {
     val colors = RikkaTheme.colors
 
-    TallyCard(
+    FrostedCard(
         modifier = modifier,
         contentPadding = PaddingValues(18.dp),
     ) {

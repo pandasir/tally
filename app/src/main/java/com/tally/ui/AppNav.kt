@@ -1,23 +1,27 @@
 package com.tally.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -26,6 +30,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
@@ -45,6 +51,7 @@ import com.tally.ui.accounts.AccountEditScreen
 import com.tally.ui.accounts.AccountEditViewModel
 import com.tally.ui.accounts.AccountsScreen
 import com.tally.ui.accounts.AccountsViewModel
+import com.tally.ui.components.HybridBackground
 import com.tally.ui.detail.DetailScreen
 import com.tally.ui.detail.DetailViewModel
 import com.tally.ui.home.HomeScreen
@@ -53,8 +60,13 @@ import com.tally.ui.record.RecordScreen
 import com.tally.ui.record.RecordViewModel
 import com.tally.ui.settings.SettingsScreen
 import com.tally.ui.settings.SettingsViewModel
+import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.blur.HazeBlurStyle
+import dev.chrisbanes.haze.blur.hazeBlur
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import zed.rainxch.rikkaui.components.ui.icon.Icon
-import zed.rainxch.rikkaui.components.ui.navigationbar.NavigationBar
 import zed.rainxch.rikkaui.components.ui.navigationbar.NavigationBarItem
 import zed.rainxch.rikkaui.components.ui.text.Text
 import zed.rainxch.rikkaui.components.ui.text.TextVariant
@@ -95,6 +107,23 @@ fun AppNav(
     val showBar = tabs.any { it.route == currentRoute }
     val colors = RikkaTheme.colors
 
+    val hazeState = rememberHazeState()
+    val barBlurStyle = remember {
+        HazeBlurStyle {
+            blurRadius(24.dp)
+        }
+    }
+
+    fun navigateTab(route: String) {
+        if (currentRoute != route) {
+            navController.navigate(route) {
+                popUpTo(Routes.HOME) { saveState = true }
+                launchSingleTop = true
+                restoreState = true
+            }
+        }
+    }
+
     // 桌面图标快捷方式：带类型直接进入记账页
     val fallbackShortcut = remember { kotlinx.coroutines.flow.MutableStateFlow<TxnKind?>(null) }
     val pendingShortcut by (shortcutKind ?: fallbackShortcut).collectAsState()
@@ -106,162 +135,187 @@ fun AppNav(
         }
     }
 
-    Scaffold(
-        containerColor = colors.background,
-        bottomBar = {
-            if (showBar) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(colors.background)
-                        .navigationBarsPadding(),
-                ) {
-                    NavigationBar {
-                        tabs.take(2).forEach { tab ->
-                            TallyTabItem(
-                                tab = tab,
-                                selected = currentRoute == tab.route,
-                                onClick = {
-                                    if (currentRoute != tab.route) {
-                                        navController.navigate(tab.route) {
-                                            popUpTo(Routes.HOME) { saveState = true }
-                                            launchSingleTop = true
-                                            restoreState = true
-                                        }
-                                    }
-                                },
-                            )
-                        }
-
-                        Box(
-                            modifier = Modifier.weight(1f),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(46.dp)
-                                    .clip(CircleShape)
-                                    .background(colors.primary)
-                                    .clickable { navController.navigate(Routes.record()) },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Add,
-                                    contentDescription = "记一笔",
-                                    tint = colors.onPrimary,
-                                    modifier = Modifier.size(22.dp),
-                                )
-                            }
-                        }
-
-                        tabs.drop(2).forEach { tab ->
-                            TallyTabItem(
-                                tab = tab,
-                                selected = currentRoute == tab.route,
-                                onClick = {
-                                    if (currentRoute != tab.route) {
-                                        navController.navigate(tab.route) {
-                                            popUpTo(Routes.HOME) { saveState = true }
-                                            launchSingleTop = true
-                                            restoreState = true
-                                        }
-                                    }
-                                },
-                            )
-                        }
+    Box(modifier = Modifier.fillMaxSize().background(colors.background)) {
+        // 白底雾光 + 页面内容作为玻璃底栏的模糊来源
+        Box(modifier = Modifier.fillMaxSize().hazeSource(hazeState)) {
+            HybridBackground()
+            NavHost(
+                navController = navController,
+                startDestination = Routes.HOME,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding(),
+            ) {
+                composable(Routes.HOME) {
+                    HomeScreen(
+                        viewModel = viewModel(factory = container.viewModelFactory),
+                        onAdd = { navController.navigate(Routes.record()) },
+                        onSeeAll = { navController.navigate(Routes.DETAIL) },
+                    )
+                }
+                composable(Routes.DETAIL) {
+                    val vm: DetailViewModel = viewModel(factory = container.viewModelFactory)
+                    DetailScreen(vm)
+                }
+                composable(Routes.ACCOUNTS) {
+                    val vm: AccountsViewModel = viewModel(factory = container.viewModelFactory)
+                    AccountsScreen(
+                        viewModel = vm,
+                        onEdit = { navController.navigate(Routes.accountEdit(it)) },
+                        onAdd = { navController.navigate(Routes.accountEdit()) },
+                    )
+                }
+                composable(
+                    route = Routes.ACCOUNT_EDIT_ROUTE,
+                    arguments = listOf(
+                        navArgument("accountId") {
+                            type = NavType.LongType
+                            defaultValue = 0L
+                        },
+                    ),
+                ) { entry ->
+                    val accountId = entry.arguments?.getLong("accountId") ?: 0L
+                    val vm: AccountEditViewModel = viewModel(factory = container.viewModelFactory)
+                    AccountEditScreen(vm, accountId, onClose = { navController.popBackStack() })
+                }
+                composable(Routes.SETTINGS) {
+                    val vm: SettingsViewModel = viewModel(factory = container.viewModelFactory)
+                    SettingsScreen(vm)
+                }
+                composable(
+                    route = Routes.RECORD_ROUTE,
+                    arguments = listOf(
+                        navArgument("kind") {
+                            type = NavType.StringType
+                            defaultValue = TxnKind.EXPENSE.name
+                        },
+                    ),
+                ) { entry ->
+                    val kindArg = entry.arguments?.getString("kind") ?: TxnKind.EXPENSE.name
+                    val vm: RecordViewModel = viewModel(factory = container.viewModelFactory)
+                    LaunchedEffect(kindArg) {
+                        runCatching { TxnKind.valueOf(kindArg) }.getOrNull()?.let(vm::setKind)
                     }
+                    RecordScreen(vm, onClose = { navController.popBackStack() })
                 }
             }
-        },
-    ) { padding ->
-        NavHost(
-            navController = navController,
-            startDestination = Routes.HOME,
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding),
-        ) {
-            composable(Routes.HOME) {
-                HomeScreen(
-                    viewModel = viewModel(factory = container.viewModelFactory),
-                    onAdd = { navController.navigate(Routes.record()) },
-                    onSeeAll = { navController.navigate(Routes.DETAIL) },
-                )
-            }
-            composable(Routes.DETAIL) {
-                val vm: DetailViewModel = viewModel(factory = container.viewModelFactory)
-                DetailScreen(vm)
-            }
-            composable(Routes.ACCOUNTS) {
-                val vm: AccountsViewModel = viewModel(factory = container.viewModelFactory)
-                AccountsScreen(
-                    viewModel = vm,
-                    onEdit = { navController.navigate(Routes.accountEdit(it)) },
-                    onAdd = { navController.navigate(Routes.accountEdit()) },
-                )
-            }
-            composable(
-                route = Routes.ACCOUNT_EDIT_ROUTE,
-                arguments = listOf(
-                    navArgument("accountId") {
-                        type = NavType.LongType
-                        defaultValue = 0L
-                    },
-                ),
-            ) { entry ->
-                val accountId = entry.arguments?.getLong("accountId") ?: 0L
-                val vm: AccountEditViewModel = viewModel(factory = container.viewModelFactory)
-                AccountEditScreen(vm, accountId, onClose = { navController.popBackStack() })
-            }
-            composable(Routes.SETTINGS) {
-                val vm: SettingsViewModel = viewModel(factory = container.viewModelFactory)
-                SettingsScreen(vm)
-            }
-            composable(
-                route = Routes.RECORD_ROUTE,
-                arguments = listOf(
-                    navArgument("kind") {
-                        type = NavType.StringType
-                        defaultValue = TxnKind.EXPENSE.name
-                    },
-                ),
-            ) { entry ->
-                val kindArg = entry.arguments?.getString("kind") ?: TxnKind.EXPENSE.name
-                val vm: RecordViewModel = viewModel(factory = container.viewModelFactory)
-                LaunchedEffect(kindArg) {
-                    runCatching { TxnKind.valueOf(kindArg) }.getOrNull()?.let(vm::setKind)
-                }
-                RecordScreen(vm, onClose = { navController.popBackStack() })
-            }
+        }
+
+        if (showBar) {
+            GlassBottomBar(
+                currentRoute = currentRoute,
+                hazeState = hazeState,
+                blurStyle = barBlurStyle,
+                onNavigate = ::navigateTab,
+                onAdd = { navController.navigate(Routes.record()) },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
+                    .fillMaxWidth()
+                    .height(68.dp),
+            )
         }
     }
 }
 
 @Composable
-private fun RowScope.TallyTabItem(
+private fun GlassBottomBar(
+    currentRoute: String?,
+    hazeState: HazeState,
+    blurStyle: HazeBlurStyle,
+    onNavigate: (String) -> Unit,
+    onAdd: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = RikkaTheme.colors
+    val shape = RoundedCornerShape(34.dp)
+    val borderBrush = Brush.linearGradient(
+        listOf(
+            Color.White.copy(alpha = 0.95f),
+            colors.onBackground.copy(alpha = 0.10f),
+        ),
+    )
+
+    Row(
+        modifier = modifier
+            .shadow(
+                elevation = 18.dp,
+                shape = shape,
+                ambientColor = colors.onBackground.copy(alpha = 0.12f),
+                spotColor = colors.onBackground.copy(alpha = 0.08f),
+            )
+            .clip(shape)
+            .hazeBlur(input = HazeInput.Sources(hazeState), style = blurStyle)
+            .background(Color.White.copy(alpha = 0.56f))
+            .border(1.dp, borderBrush, shape)
+            .padding(horizontal = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        tabs.take(2).forEach { tab ->
+            GlassTabItem(
+                tab = tab,
+                selected = currentRoute == tab.route,
+                onClick = { onNavigate(tab.route) },
+            )
+        }
+
+        Box(
+            modifier = Modifier.weight(1f).fillMaxHeight(),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(46.dp)
+                    .clip(CircleShape)
+                    .background(colors.primary)
+                    .clickable(onClick = onAdd),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = "记一笔",
+                    tint = colors.onPrimary,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+        }
+
+        tabs.drop(2).forEach { tab ->
+            GlassTabItem(
+                tab = tab,
+                selected = currentRoute == tab.route,
+                onClick = { onNavigate(tab.route) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun RowScope.GlassTabItem(
     tab: Tab,
     selected: Boolean,
     onClick: () -> Unit,
 ) {
     val colors = RikkaTheme.colors
-    val tint = if (selected) colors.onBackground else colors.onMuted
     NavigationBarItem(
         selected = selected,
         onClick = onClick,
         modifier = Modifier.weight(1f),
+        indicatorColor = if (selected) colors.primary else Color.Transparent,
         icon = {
             Icon(
                 imageVector = tab.icon,
                 contentDescription = tab.label,
-                tint = tint,
-                modifier = Modifier.size(21.dp),
+                tint = if (selected) colors.onPrimary else colors.onMuted,
+                modifier = Modifier.size(20.dp),
             )
         },
         label = {
             Text(
                 text = tab.label,
                 variant = TextVariant.Small,
-                color = tint,
+                color = if (selected) colors.onBackground else colors.onMuted,
                 style = TextStyle(
                     fontSize = 11.sp,
                     lineHeight = 14.sp,

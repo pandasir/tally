@@ -79,6 +79,8 @@ dependencies {
     implementation(libs.androidx.material.icons.extended)
     implementation(libs.rikkaui.foundation)
     implementation(libs.rikkaui.components)
+    implementation(libs.haze)
+    implementation(libs.haze.blur)
     implementation(libs.androidx.navigation.compose)
     debugImplementation(libs.androidx.ui.tooling)
 

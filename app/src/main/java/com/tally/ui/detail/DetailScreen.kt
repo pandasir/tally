@@ -93,7 +93,7 @@ fun DetailScreen(viewModel: DetailViewModel) {
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 24.dp),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 122.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             state.groups.forEach { group ->
