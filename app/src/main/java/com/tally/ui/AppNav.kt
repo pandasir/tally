@@ -1,11 +1,15 @@
 package com.tally.ui
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,6 +18,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -34,6 +39,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -67,7 +73,6 @@ import dev.chrisbanes.haze.blur.hazeBlur
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import zed.rainxch.rikkaui.components.ui.icon.Icon
-import zed.rainxch.rikkaui.components.ui.navigationbar.NavigationBarItem
 import zed.rainxch.rikkaui.components.ui.text.Text
 import zed.rainxch.rikkaui.components.ui.text.TextVariant
 import zed.rainxch.rikkaui.foundation.RikkaTheme
@@ -211,9 +216,9 @@ fun AppNav(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 10.dp)
+                    .padding(horizontal = 14.dp, vertical = 10.dp)
                     .fillMaxWidth()
-                    .height(68.dp),
+                    .height(72.dp),
             )
         }
     }
@@ -230,7 +235,7 @@ private fun GlassBottomBar(
 ) {
     val colors = RikkaTheme.colors
     val dark = LocalTallyDark.current
-    val shape = RoundedCornerShape(34.dp)
+    val shape = RoundedCornerShape(36.dp)
     val borderBrush = if (dark) {
         Brush.linearGradient(
             listOf(
@@ -260,7 +265,7 @@ private fun GlassBottomBar(
             .hazeBlur(input = HazeInput.Sources(hazeState), style = blurStyle)
             .background(barFill)
             .border(1.dp, borderBrush, shape)
-            .padding(horizontal = 6.dp),
+            .padding(horizontal = 7.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         tabs.take(2).forEach { tab ->
@@ -277,17 +282,23 @@ private fun GlassBottomBar(
         ) {
             Box(
                 modifier = Modifier
-                    .size(46.dp)
+                    .size(48.dp)
+                    .shadow(
+                        elevation = 6.dp,
+                        shape = CircleShape,
+                        ambientColor = Color.Black.copy(alpha = if (dark) 0.45f else 0.16f),
+                        spotColor = Color.Black.copy(alpha = if (dark) 0.35f else 0.12f),
+                    )
                     .clip(CircleShape)
                     .background(colors.primary)
-                    .clickable(onClick = onAdd),
+                    .clickable(onClick = onAdd, role = Role.Button),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = Icons.Default.Add,
                     contentDescription = "记一笔",
                     tint = colors.onPrimary,
-                    modifier = Modifier.size(22.dp),
+                    modifier = Modifier.size(24.dp),
                 )
             }
         }
@@ -309,30 +320,45 @@ private fun RowScope.GlassTabItem(
     onClick: () -> Unit,
 ) {
     val colors = RikkaTheme.colors
-    NavigationBarItem(
-        selected = selected,
-        onClick = onClick,
-        modifier = Modifier.weight(1f),
-        indicatorColor = if (selected) colors.primary else Color.Transparent,
-        icon = {
-            Icon(
-                imageVector = tab.icon,
-                contentDescription = tab.label,
-                tint = if (selected) colors.onPrimary else colors.onMuted,
-                modifier = Modifier.size(20.dp),
-            )
-        },
-        label = {
-            Text(
-                text = tab.label,
-                variant = TextVariant.Small,
-                color = if (selected) colors.onBackground else colors.onMuted,
-                style = TextStyle(
-                    fontSize = 11.sp,
-                    lineHeight = 14.sp,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                ),
-            )
-        },
+    val contentColor by animateColorAsState(
+        targetValue = if (selected) colors.onBackground else colors.onMuted,
+        label = "tabContentColor",
     )
+    val indicatorColor by animateColorAsState(
+        targetValue = if (selected) colors.muted.copy(alpha = 0.92f) else Color.Transparent,
+        label = "tabIndicatorColor",
+    )
+
+    Column(
+        modifier = Modifier
+            .weight(1f)
+            .fillMaxHeight()
+            .clip(RoundedCornerShape(20.dp))
+            .background(indicatorColor)
+            .selectable(
+                selected = selected,
+                onClick = onClick,
+                role = Role.Tab,
+            ),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(
+            imageVector = tab.icon,
+            contentDescription = tab.label,
+            tint = contentColor,
+            modifier = Modifier.size(20.dp),
+        )
+        Spacer(Modifier.height(3.dp))
+        Text(
+            text = tab.label,
+            variant = TextVariant.Small,
+            color = contentColor,
+            style = TextStyle(
+                fontSize = 11.sp,
+                lineHeight = 13.sp,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            ),
+        )
+    }
 }
