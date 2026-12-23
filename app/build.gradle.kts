@@ -1,4 +1,13 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.util.Properties
+
+val keystorePropertiesFile = rootProject.file("keystore.properties")
+val keystoreProperties = Properties().apply {
+    if (keystorePropertiesFile.exists()) {
+        keystorePropertiesFile.inputStream().use { load(it) }
+    }
+}
+val hasPersonalSigning = keystorePropertiesFile.exists()
 
 plugins {
     alias(libs.plugins.android.application)
@@ -19,23 +28,31 @@ android {
         versionName = "0.1.0"
     }
 
-    // 固定签名：换电脑 / 重装 IDE 后仍可覆盖升级，不会丢数据
+    // 固定签名仅放在本地 keystore.properties，避免提交签名文件和密码。
     signingConfigs {
-        create("personal") {
-            storeFile = rootProject.file("keystore/tally.jks")
-            storePassword = "***REMOVED***"
-            keyAlias = "tally"
-            keyPassword = "***REMOVED***"
+        if (hasPersonalSigning) {
+            create("personal") {
+                storeFile = rootProject.file(
+                    keystoreProperties.getProperty("storeFile", "keystore/tally.jks"),
+                )
+                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+            }
         }
     }
 
     buildTypes {
         debug {
-            signingConfig = signingConfigs.getByName("personal")
+            if (hasPersonalSigning) {
+                signingConfig = signingConfigs.getByName("personal")
+            }
         }
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("personal")
+            if (hasPersonalSigning) {
+                signingConfig = signingConfigs.getByName("personal")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",

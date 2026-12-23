@@ -89,8 +89,16 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 也可以将 APK 传输到手机，在允许安装未知来源应用后手动安装。
 
+签名文件与密码不会提交到仓库。本地需要固定签名时，复制示例配置并填写真实信息：
+
+```bash
+cp keystore.properties.example keystore.properties
+```
+
+默认从 `keystore/tally.jks` 读取签名文件，也可以在 `keystore.properties` 中修改路径。未配置时，Debug 构建使用 Android 默认调试签名，Release 构建不配置签名。
+
 > [!IMPORTANT]
-> 项目使用 `keystore/tally.jks` 中的固定个人签名。请妥善保管该文件；继续使用同一签名才能覆盖升级并保留应用数据。签名丢失后，通常只能卸载再安装，而卸载会清除应用私有数据。
+> 请妥善保管并备份自己的签名文件。继续使用同一签名才能覆盖升级并保留应用数据；签名丢失后，通常只能卸载再安装，而卸载会清除应用私有数据。
 
 ## 使用指南
 
