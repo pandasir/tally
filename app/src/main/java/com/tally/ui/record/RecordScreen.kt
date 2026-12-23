@@ -9,7 +9,6 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -52,6 +51,7 @@ import com.tally.ui.components.TallyDivider
 import com.tally.ui.components.Visual
 import com.tally.ui.components.accountVisual
 import com.tally.ui.components.categoryVisual
+import com.tally.ui.theme.negativeColor
 import java.util.Calendar
 import zed.rainxch.rikkaui.components.ui.button.Button
 import zed.rainxch.rikkaui.components.ui.button.ButtonSize
@@ -407,7 +407,7 @@ private fun AmountRow(
                 Text(
                     text = error,
                     variant = TextVariant.Muted,
-                    color = colors.destructive,
+                    color = negativeColor(),
                     style = TextStyle(fontSize = 12.sp),
                 )
             }

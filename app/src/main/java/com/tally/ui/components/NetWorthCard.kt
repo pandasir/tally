@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -22,7 +21,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tally.domain.NetWorth
-import com.tally.ui.theme.TallyColors
+import com.tally.ui.theme.negativeColor
 import zed.rainxch.rikkaui.components.ui.badge.Badge
 import zed.rainxch.rikkaui.components.ui.badge.BadgeSize
 import zed.rainxch.rikkaui.components.ui.badge.BadgeVariant
@@ -87,7 +86,7 @@ fun NetWorthCard(netWorth: NetWorth, modifier: Modifier = Modifier) {
             HeroStat(
                 label = "总负债",
                 value = money(netWorth.liabilities),
-                valueColor = if (netWorth.liabilities > 0) TallyColors.Negative else colors.onBackground,
+                valueColor = if (netWorth.liabilities > 0) negativeColor() else colors.onBackground,
                 modifier = Modifier.weight(1f),
             )
         }

@@ -6,7 +6,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -34,7 +33,7 @@ import androidx.core.content.FileProvider
 import com.tally.ui.components.ScreenHeader
 import com.tally.ui.components.TallyCard
 import com.tally.ui.components.TallyDivider
-import com.tally.ui.theme.TallyColors
+import com.tally.ui.theme.positiveColor
 import kotlinx.coroutines.launch
 import zed.rainxch.rikkaui.components.ui.badge.Badge
 import zed.rainxch.rikkaui.components.ui.badge.BadgeSize
@@ -145,7 +144,7 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                     Text(
                         text = state.message.orEmpty(),
                         variant = TextVariant.Muted,
-                        color = TallyColors.Positive,
+                        color = positiveColor(),
                         style = TextStyle(fontSize = 12.sp),
                     )
                 }

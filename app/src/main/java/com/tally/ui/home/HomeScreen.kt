@@ -40,8 +40,8 @@ import com.tally.ui.components.TxnListItem
 import com.tally.ui.components.Visual
 import com.tally.ui.components.money
 import com.tally.ui.components.monthLabel
-import com.tally.ui.components.slicePalette
-import com.tally.ui.theme.TallyColors
+import com.tally.ui.theme.positiveColor
+import com.tally.ui.theme.tallyChartPalette
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -196,7 +196,7 @@ private fun MonthTiles(state: HomeUiState) {
             Text(
                 text = "+" + money(state.monthIncome),
                 variant = TextVariant.H4,
-                color = TallyColors.Positive,
+                color = positiveColor(),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 style = TextStyle(
@@ -214,6 +214,7 @@ private fun MonthTiles(state: HomeUiState) {
 @Composable
 private fun BreakdownCard(state: HomeUiState) {
     val colors = RikkaTheme.colors
+    val palette = tallyChartPalette()
     val cal = remember { Calendar.getInstance() }
     val dayOfMonth = cal.get(Calendar.DAY_OF_MONTH).coerceAtLeast(1)
     val dailyAverage = state.monthExpense / dayOfMonth
@@ -269,7 +270,7 @@ private fun BreakdownCard(state: HomeUiState) {
                     slices = state.breakdown.mapIndexed { index, item ->
                         DonutSlice(
                             value = item.amountMinor.toFloat(),
-                            color = slicePalette[index % slicePalette.size],
+                            color = palette[index % palette.size],
                         )
                     },
                     modifier = Modifier.size(100.dp),
@@ -301,7 +302,7 @@ private fun BreakdownCard(state: HomeUiState) {
                                 modifier = Modifier
                                     .size(7.dp)
                                     .clip(CircleShape)
-                                    .background(slicePalette[index % slicePalette.size]),
+                                    .background(palette[index % palette.size]),
                             )
                             Spacer(Modifier.width(8.dp))
                             Column(modifier = Modifier.weight(1f)) {

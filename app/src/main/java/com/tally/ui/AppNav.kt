@@ -55,11 +55,11 @@ import com.tally.ui.components.HybridBackground
 import com.tally.ui.detail.DetailScreen
 import com.tally.ui.detail.DetailViewModel
 import com.tally.ui.home.HomeScreen
-import com.tally.ui.home.HomeViewModel
 import com.tally.ui.record.RecordScreen
 import com.tally.ui.record.RecordViewModel
 import com.tally.ui.settings.SettingsScreen
 import com.tally.ui.settings.SettingsViewModel
+import com.tally.ui.theme.LocalTallyDark
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.blur.HazeBlurStyle
@@ -229,25 +229,36 @@ private fun GlassBottomBar(
     modifier: Modifier = Modifier,
 ) {
     val colors = RikkaTheme.colors
+    val dark = LocalTallyDark.current
     val shape = RoundedCornerShape(34.dp)
-    val borderBrush = Brush.linearGradient(
-        listOf(
-            Color.White.copy(alpha = 0.95f),
-            colors.onBackground.copy(alpha = 0.10f),
-        ),
-    )
+    val borderBrush = if (dark) {
+        Brush.linearGradient(
+            listOf(
+                Color.White.copy(alpha = 0.20f),
+                Color.White.copy(alpha = 0.04f),
+            ),
+        )
+    } else {
+        Brush.linearGradient(
+            listOf(
+                Color.White.copy(alpha = 0.95f),
+                colors.onBackground.copy(alpha = 0.10f),
+            ),
+        )
+    }
+    val barFill = if (dark) colors.surface.copy(alpha = 0.66f) else Color.White.copy(alpha = 0.56f)
 
     Row(
         modifier = modifier
             .shadow(
                 elevation = 18.dp,
                 shape = shape,
-                ambientColor = colors.onBackground.copy(alpha = 0.12f),
-                spotColor = colors.onBackground.copy(alpha = 0.08f),
+                ambientColor = Color.Black.copy(alpha = if (dark) 0.55f else 0.12f),
+                spotColor = Color.Black.copy(alpha = if (dark) 0.40f else 0.08f),
             )
             .clip(shape)
             .hazeBlur(input = HazeInput.Sources(hazeState), style = blurStyle)
-            .background(Color.White.copy(alpha = 0.56f))
+            .background(barFill)
             .border(1.dp, borderBrush, shape)
             .padding(horizontal = 6.dp),
         verticalAlignment = Alignment.CenterVertically,

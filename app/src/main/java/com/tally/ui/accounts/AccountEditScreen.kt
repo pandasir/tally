@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tally.data.db.AccountType
 import com.tally.ui.components.TallyCard
+import com.tally.ui.theme.negativeColor
 import zed.rainxch.rikkaui.components.ui.alertdialog.AlertDialog
 import zed.rainxch.rikkaui.components.ui.alertdialog.AlertDialogAction
 import zed.rainxch.rikkaui.components.ui.alertdialog.AlertDialogActionVariant
@@ -208,7 +209,7 @@ fun AccountEditScreen(
                 Text(
                     text = state.error.orEmpty(),
                     variant = TextVariant.Muted,
-                    color = colors.destructive,
+                    color = negativeColor(),
                     modifier = Modifier.padding(horizontal = 2.dp),
                     style = TextStyle(fontSize = 12.sp),
                 )

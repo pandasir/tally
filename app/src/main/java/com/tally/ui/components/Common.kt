@@ -3,7 +3,6 @@ package com.tally.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -20,7 +19,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -31,7 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tally.data.db.TxnKind
 import com.tally.domain.formatMinor
-import com.tally.ui.theme.TallyColors
+import com.tally.ui.theme.positiveColor
 import zed.rainxch.rikkaui.components.ui.separator.Separator
 import zed.rainxch.rikkaui.components.ui.text.Text
 import zed.rainxch.rikkaui.components.ui.text.TextVariant
@@ -57,15 +55,6 @@ fun TallyCard(
             .padding(contentPadding),
         content = content,
     )
-}
-
-/** 旧名字兼容；新页面直接用 TallyCard。 */
-@Composable
-fun SectionCard(
-    modifier: Modifier = Modifier,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    TallyCard(modifier = modifier, content = content)
 }
 
 @Composable
@@ -200,7 +189,7 @@ fun TxnListItem(
             text = row.amountText,
             variant = TextVariant.P,
             color = when (row.kind) {
-                TxnKind.INCOME -> TallyColors.Positive
+                TxnKind.INCOME -> positiveColor()
                 TxnKind.EXPENSE -> colors.onBackground
                 else -> colors.onMuted
             },
@@ -210,24 +199,6 @@ fun TxnListItem(
                 fontWeight = FontWeight.SemiBold,
                 fontFeatureSettings = "tnum",
             ),
-        )
-    }
-}
-
-@Composable
-fun LabelValue(
-    label: String,
-    value: String,
-    modifier: Modifier = Modifier,
-    valueColor: Color = RikkaTheme.colors.onSurface,
-) {
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(text = label, variant = TextVariant.Muted, style = TextStyle(fontSize = 12.sp))
-        Text(
-            text = value,
-            variant = TextVariant.P,
-            color = valueColor,
-            style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
         )
     }
 }

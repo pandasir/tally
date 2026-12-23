@@ -54,15 +54,3 @@ fun accountVisual(account: AccountEntity): Visual = when {
     account.type == AccountType.INCOME -> Visual("💰", Green)
     else -> Visual("✨", Gray)
 }
-
-/** 环形图切片颜色，按顺序取：shadcn 图表风格的黑/绿/琥珀/蓝/灰/紫/红/青。 */
-val slicePalette: List<Color> = listOf(
-    Color(0xFF18181B),
-    Color(0xFF22C55E),
-    Color(0xFFF59E0B),
-    Color(0xFF3B82F6),
-    Color(0xFFA1A1AA),
-    Color(0xFF8B5CF6),
-    Color(0xFFEF4444),
-    Color(0xFF14B8A6),
-)

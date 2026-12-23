@@ -33,7 +33,7 @@ import com.tally.ui.components.TallyCard
 import com.tally.ui.components.TallyDivider
 import com.tally.ui.components.accountVisual
 import com.tally.ui.components.money
-import com.tally.ui.theme.TallyColors
+import com.tally.ui.theme.negativeColor
 import zed.rainxch.rikkaui.components.ui.badge.Badge
 import zed.rainxch.rikkaui.components.ui.badge.BadgeVariant
 import zed.rainxch.rikkaui.components.ui.button.ButtonVariant
@@ -184,7 +184,7 @@ private fun LiabilityCard(row: AccountRow, onClick: () -> Unit) {
             Text(
                 text = money(row.amountMinor),
                 variant = TextVariant.P,
-                color = TallyColors.Negative,
+                color = negativeColor(),
                 style = TextStyle(
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,

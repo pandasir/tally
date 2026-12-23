@@ -19,13 +19,18 @@
 
 ## UI 设计
 
-参考 Cashew、Ivy Wallet 的视觉语言：深色优先、24dp 大圆角卡片、彩色圆形分类图标、首页环形图。
+RikkaUI（shadcn/ui 风）极简白底 + 黑色主色 + 少量玻璃，跟随系统深浅色切换。
 
-- 色板：墨绿底 + 薄荷绿主色 + 金色点缀；浅色为暖纸底 + 深绿
-- 首页：净资产渐变卡 → 本月支出环形图（前 4 个分类占比）→ 最近记录
-- 记账页：分段切换支出/收入/转账、分类图标网格（5 列）、底部自定义键盘（支持算式）、保存按钮固定在底部
-- 明细：搜索框 + 按日分组卡片
-- 账户：净资产卡 + 资产列表 + 信用卡额度进度条
+- 色板：Zinc 中性灰阶，纯白底 + 近黑主色 + 细灰描边；深色为近黑底 + 近白主色；收入绿、负债红，图表只保留少量彩色
+- 组件：RikkaUI 0.3.0（foundation + components），主题入口 `TallyTheme`，颜色 Token 来自 `RikkaPalettes.ZincLight / ZincDark`
+- 玻璃只用在三处：背景极淡雾光、悬浮玻璃底栏（Haze 真实背景模糊）、净资产磨砂卡片（`FrostedCard`）；其余卡片保持白底细边
+- 底栏：悬浮胶囊玻璃条，首页 / 明细 / 中间黑色「+」/ 账户 / 设置，选中项为黑底白图标（深色下反转为白底黑图标）
+- 首页：大标题 + 净资产磨砂卡 → 本月支出 / 收入双卡 → 支出构成环形图 → 最近记录
+- 记账页：分段切换支出 / 收入 / 转账、分类方块网格（5 列）、自定义键盘（支持算式）、黑色通栏保存按钮
+- 明细：RikkaUI 搜索框 + 按日分组细边卡片，长按删除
+- 账户：磨砂净资产卡 + 资产列表 + 信用卡额度进度条；新增 / 编辑账户页同步为同一套风格
+
+界面预览见 `docs/ui-hybrid/overview.jpg`。
 
 ## 关键设计
 
@@ -61,6 +66,8 @@ app/src/main/java/com/tally/
 │   └── backup/    BackupManager（JSON 导出、恢复）
 ├── domain/        Money.kt：金额解析、余额、净资产、收支统计（纯函数，有单测）
 ├── ui/            home / record / detail / accounts / settings
+│   ├── theme/     TallyTheme：RikkaUI Zinc 明暗主题 + 状态色
+│   └── components/ TallyCard / FrostedCard / HybridBackground / DonutChart 等
 ├── di/            AppContainer（手写依赖注入，没有 Hilt）
 └── MainActivity.kt
 ```
@@ -72,7 +79,9 @@ app/src/main/java/com/tally/
 # 产物 app/build/outputs/apk/debug/app-debug.apk
 ```
 
-需要 Android SDK（`local.properties` 里的 `sdk.dir`）和 JDK 17+。
+需要 Android SDK（`local.properties` 里的 `sdk.dir`，compileSdk 37）和 JDK 17+。
+
+主要依赖：Kotlin 2.4.20、AGP 9.4.1、Gradle 9.8、Compose BOM 2026.09.00、Material 3 1.5.0（仅作底层兜底）、RikkaUI 0.3.0、Haze 2.0.1。
 
 ## 安装到手机
 
