@@ -9,6 +9,7 @@ data class BackupFile(
     val accounts: List<AccountDto> = emptyList(),
     val transactions: List<TransactionDto> = emptyList(),
     val postings: List<PostingDto> = emptyList(),
+    val snapshots: List<NetWorthSnapshotDto> = emptyList(),
 )
 
 @Serializable
@@ -44,4 +45,11 @@ data class PostingDto(
     val amountMinor: Long,
     val currency: String = "CNY",
     val fxRate: Double? = null,
+)
+
+@Serializable
+data class NetWorthSnapshotDto(
+    val date: String,
+    val assetsMinor: Long,
+    val liabilitiesMinor: Long,
 )

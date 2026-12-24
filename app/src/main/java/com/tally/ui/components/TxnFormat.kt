@@ -5,9 +5,11 @@ import com.tally.data.db.PostingEntity
 import com.tally.data.db.TxnKind
 import com.tally.data.db.TransactionEntity
 import com.tally.domain.formatMinor
-import java.text.SimpleDateFormat
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Calendar
-import java.util.Date
 import java.util.Locale
 import kotlin.math.absoluteValue
 
@@ -24,14 +26,16 @@ data class TxnRow(
     val timeLabel: String,
 )
 
-private val dayFormat = SimpleDateFormat("M月d日 EEEE", Locale.CHINA)
-private val timeFormat = SimpleDateFormat("HH:mm", Locale.US)
-private val monthFormat = SimpleDateFormat("yyyy-MM", Locale.US)
-private val keyFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+private val dayFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("M月d日 EEEE", Locale.CHINA)
+private val timeFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm", Locale.US)
+private val keyFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd", Locale.US)
+private val todayFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy年M月d日", Locale.CHINA)
 
-fun dayLabelOf(millis: Long): String = dayFormat.format(Date(millis))
-fun timeLabelOf(millis: Long): String = timeFormat.format(Date(millis))
-fun dayKeyOf(millis: Long): String = keyFormat.format(Date(millis))
+private fun zoned(millis: Long) = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault())
+
+fun dayLabelOf(millis: Long): String = dayFormat.format(zoned(millis))
+fun timeLabelOf(millis: Long): String = timeFormat.format(zoned(millis))
+fun dayKeyOf(millis: Long): String = keyFormat.format(zoned(millis))
 
 fun buildRow(
     txn: TransactionEntity,
@@ -110,4 +114,4 @@ fun monthLabel(now: Long = System.currentTimeMillis()): String {
     return "${cal.get(Calendar.YEAR)}年${cal.get(Calendar.MONTH) + 1}月"
 }
 
-fun todayLabel(): String = SimpleDateFormat("yyyy年M月d日", Locale.CHINA).format(Date())
+fun todayLabel(): String = todayFormat.format(LocalDate.now())

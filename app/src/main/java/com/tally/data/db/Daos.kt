@@ -41,6 +41,9 @@ interface AccountDao {
 
     @Query("UPDATE accounts SET archived = :archived WHERE id = :id")
     suspend fun setArchived(id: Long, archived: Boolean)
+
+    @Query("DELETE FROM accounts")
+    suspend fun deleteAll()
 }
 
 @Dao
@@ -71,6 +74,9 @@ interface TransactionDao {
 
     @Query("DELETE FROM transactions WHERE id = :id")
     suspend fun hardDelete(id: Long)
+
+    @Query("DELETE FROM transactions")
+    suspend fun deleteAll()
 }
 
 @Dao
@@ -99,6 +105,9 @@ interface PostingDao {
 
     @Query("SELECT DISTINCT txnId FROM postings WHERE accountId = :accountId")
     suspend fun txnIdsOfAccount(accountId: Long): List<Long>
+
+    @Query("DELETE FROM postings")
+    suspend fun deleteAll()
 }
 
 @Dao
@@ -106,6 +115,15 @@ interface SnapshotDao {
     @Query("SELECT * FROM net_worth_snapshots ORDER BY date")
     fun observeAll(): Flow<List<NetWorthSnapshotEntity>>
 
+    @Query("SELECT * FROM net_worth_snapshots ORDER BY date")
+    suspend fun all(): List<NetWorthSnapshotEntity>
+
     @Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
     suspend fun upsert(item: NetWorthSnapshotEntity)
+
+    @Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
+    suspend fun insertAll(items: List<NetWorthSnapshotEntity>)
+
+    @Query("DELETE FROM net_worth_snapshots")
+    suspend fun deleteAll()
 }

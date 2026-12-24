@@ -23,12 +23,13 @@ data class RecordUiState(
     val occurredAt: Long = System.currentTimeMillis(),
     val note: String = "",
     val accounts: List<AccountEntity> = emptyList(),
+    val saving: Boolean = false,
     val saved: Boolean = false,
     val error: String? = null,
 ) {
     val fromOptions: List<AccountEntity>
         get() = when (kind) {
-            TxnKind.EXPENSE, TxnKind.TRANSFER -> accounts.filter { it.type.isAsset && !it.archived }
+            TxnKind.EXPENSE, TxnKind.TRANSFER -> accounts.filter { it.type.isFundAccount && !it.archived }
             TxnKind.INCOME -> accounts.filter { it.type == AccountType.INCOME }
             else -> emptyList()
         }
@@ -36,29 +37,66 @@ data class RecordUiState(
     val toOptions: List<AccountEntity>
         get() = when (kind) {
             TxnKind.EXPENSE -> accounts.filter { it.type == AccountType.EXPENSE }
-            TxnKind.INCOME, TxnKind.TRANSFER -> accounts.filter { it.type.isAsset && !it.archived }
+            TxnKind.INCOME, TxnKind.TRANSFER -> accounts.filter { it.type.isFundAccount && !it.archived }
             else -> emptyList()
         }
 
     val canSave: Boolean
-        get() = amountMinor > 0 && fromId != null && toId != null && fromId != toId
+        get() = !saving && amountMinor > 0 && fromId != null && toId != null && fromId != toId
 }
+
+internal fun resolveDefaultsFor(kind: TxnKind, snapshot: LedgerSnapshot): Pair<Long?, Long?> {
+    val last = snapshot.transactions.firstOrNull { it.deletedAt == null && it.kind == kind }
+    if (last != null) {
+        val postings = snapshot.postingsOf(last.id)
+        val inflow = postings.firstOrNull { it.amountMinor > 0 } ?: postings.firstOrNull()
+        val outflow = postings.firstOrNull { it.amountMinor < 0 } ?: postings.lastOrNull()
+        if (inflow != null && outflow != null && inflow.id != outflow.id) {
+            val inflowAccount = snapshot.account(inflow.accountId)
+            val outflowAccount = snapshot.account(outflow.accountId)
+            if (inflowAccount != null && outflowAccount != null &&
+                !inflowAccount.archived && !outflowAccount.archived &&
+                matchesKind(kind, inflowAccount, outflowAccount)
+            ) {
+                return outflow.accountId to inflow.accountId
+            }
+        }
+    }
+    val funds = snapshot.accounts.filter { it.type.isFundAccount && !it.archived }
+    return when (kind) {
+        TxnKind.EXPENSE -> funds.firstOrNull()?.id to
+            snapshot.accounts.firstOrNull { it.type == AccountType.EXPENSE }?.id
+        TxnKind.INCOME -> snapshot.accounts.firstOrNull { it.type == AccountType.INCOME }?.id to
+            funds.firstOrNull()?.id
+        else -> funds.getOrNull(0)?.id to (funds.getOrNull(1) ?: funds.getOrNull(0))?.id
+    }
+}
+
+private fun matchesKind(kind: TxnKind, inflow: AccountEntity, outflow: AccountEntity): Boolean =
+    when (kind) {
+        TxnKind.EXPENSE -> outflow.type.isFundAccount && inflow.type == AccountType.EXPENSE
+        TxnKind.INCOME -> outflow.type == AccountType.INCOME && inflow.type.isFundAccount
+        TxnKind.TRANSFER -> outflow.type.isFundAccount && inflow.type.isFundAccount
+        else -> true
+    }
 
 class RecordViewModel(private val repository: LedgerRepository) : ViewModel() {
 
     private val _state = MutableStateFlow(RecordUiState())
     val state: StateFlow<RecordUiState> = _state.asStateFlow()
 
+    private var latestSnapshot: LedgerSnapshot = LedgerSnapshot()
     private var seeded = false
 
     init {
         viewModelScope.launch {
             repository.snapshot.collect { snapshot ->
+                latestSnapshot = snapshot
                 if (snapshot.accounts.isEmpty()) return@collect
                 _state.update { current ->
                     if (!seeded) {
                         seeded = true
-                        val (from, to) = defaultsFor(current.kind, snapshot)
+                        val (from, to) = resolveDefaultsFor(current.kind, snapshot)
                         current.copy(
                             accounts = snapshot.accounts,
                             fromId = current.fromId ?: from,
@@ -72,48 +110,14 @@ class RecordViewModel(private val repository: LedgerRepository) : ViewModel() {
         }
     }
 
-    /** 用最近一笔同类交易作为默认账户 / 分类，等于「记住上次」。 */
-    private fun defaultsFor(kind: TxnKind, snapshot: LedgerSnapshot): Pair<Long?, Long?> {
-        val last = snapshot.transactions.firstOrNull { it.kind == kind }
-        if (last != null) {
-            val postings = snapshot.postingsOf(last.id)
-            val inflow = postings.firstOrNull { it.amountMinor > 0 } ?: postings.firstOrNull()
-            val outflow = postings.firstOrNull { it.amountMinor < 0 } ?: postings.lastOrNull()
-            if (inflow != null && outflow != null && inflow.id != outflow.id) {
-                val inflowAccount = snapshot.account(inflow.accountId)
-                val outflowAccount = snapshot.account(outflow.accountId)
-                if (inflowAccount != null && outflowAccount != null &&
-                    matchesKind(kind, inflowAccount, outflowAccount)
-                ) {
-                    return outflow.accountId to inflow.accountId
-                }
-            }
-        }
-        val assets = snapshot.accounts.filter { it.type.isAsset && !it.archived }
-        return when (kind) {
-            TxnKind.EXPENSE -> assets.firstOrNull()?.id to
-                snapshot.accounts.firstOrNull { it.type == AccountType.EXPENSE }?.id
-            TxnKind.INCOME -> snapshot.accounts.firstOrNull { it.type == AccountType.INCOME }?.id to
-                assets.firstOrNull()?.id
-            else -> assets.getOrNull(0)?.id to (assets.getOrNull(1) ?: assets.getOrNull(0))?.id
-        }
-    }
-
-    private fun matchesKind(kind: TxnKind, inflow: AccountEntity, outflow: AccountEntity): Boolean =
-        when (kind) {
-            TxnKind.EXPENSE -> outflow.type.isAsset && inflow.type == AccountType.EXPENSE
-            TxnKind.INCOME -> outflow.type == AccountType.INCOME && inflow.type.isAsset
-            TxnKind.TRANSFER -> outflow.type.isAsset && inflow.type.isAsset
-            else -> true
-        }
-
     fun setKind(kind: TxnKind) {
-        _state.update { it.copy(kind = kind, error = null) }
-        viewModelScope.launch {
-            val snapshot = repository.loadAll()
-            if (snapshot.accounts.isEmpty()) return@launch
-            val (from, to) = defaultsFor(kind, snapshot)
-            _state.update { it.copy(fromId = from, toId = to) }
+        _state.update { current ->
+            if (latestSnapshot.accounts.isEmpty()) {
+                current.copy(kind = kind, error = null)
+            } else {
+                val (from, to) = resolveDefaultsFor(kind, latestSnapshot)
+                current.copy(kind = kind, fromId = from, toId = to, error = null)
+            }
         }
     }
 
@@ -157,6 +161,7 @@ class RecordViewModel(private val repository: LedgerRepository) : ViewModel() {
 
     fun save() {
         val current = _state.value
+        if (current.saving || current.saved) return
         val from = current.fromId
         val to = current.toId
         val amount = evaluateExpression(current.expression) ?: 0L
@@ -174,6 +179,7 @@ class RecordViewModel(private val repository: LedgerRepository) : ViewModel() {
                 return
             }
         }
+        _state.update { it.copy(saving = true, error = null) }
         viewModelScope.launch {
             runCatching {
                 repository.record(
@@ -185,9 +191,9 @@ class RecordViewModel(private val repository: LedgerRepository) : ViewModel() {
                     note = current.note,
                 )
             }.onSuccess {
-                _state.update { it.copy(saved = true) }
+                _state.update { it.copy(saving = false, saved = true) }
             }.onFailure { error ->
-                _state.update { it.copy(error = error.message ?: "保存失败") }
+                _state.update { it.copy(saving = false, error = error.message ?: "保存失败") }
             }
         }
     }

@@ -18,6 +18,9 @@ enum class AccountType {
     val isLiability: Boolean
         get() = this == CREDIT
 
+    val isFundAccount: Boolean
+        get() = isAsset || isLiability
+
     val isCategory: Boolean
         get() = this == EXPENSE || this == INCOME
 }

@@ -34,16 +34,24 @@ class LedgerTest {
         assertEquals(5L, parseDecimalToMinor("0.05"))
         assertEquals(1200L, parseDecimalToMinor("12"))
         assertEquals(50L, parseDecimalToMinor(".5"))
+        assertEquals(-1250L, parseDecimalToMinor("-12.5"))
+        assertEquals(0L, parseDecimalToMinor("-0.00"))
         assertNull(parseDecimalToMinor(""))
+        assertNull(parseDecimalToMinor("-"))
+        assertNull(parseDecimalToMinor("-."))
         assertNull(parseDecimalToMinor("abc"))
         assertNull(parseDecimalToMinor("1.2.3"))
+        assertNull(parseDecimalToMinor("999999999999999999"))
+        assertNull(parseDecimalToMinor("-999999999999999999"))
     }
 
     @Test
-    fun `plainMinor formats for text fields`() {
+    fun `plainMinor formats for text fields and round-trips negative values`() {
         assertEquals("0.00", plainMinor(0))
         assertEquals("1234.56", plainMinor(123456))
         assertEquals("-0.50", plainMinor(-50))
+        assertEquals(-50L, parseDecimalToMinor(plainMinor(-50)))
+        assertEquals("-92233720368547758.08", plainMinor(Long.MIN_VALUE))
     }
 
     @Test

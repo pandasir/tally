@@ -133,6 +133,7 @@ fun AccountEditScreen(
 
                 TypeChips(
                     selected = state.type,
+                    allowed = state.allowedTypes,
                     onPick = viewModel::setType,
                 )
             }
@@ -218,6 +219,7 @@ fun AccountEditScreen(
             Button(
                 text = "保存",
                 onClick = viewModel::save,
+                enabled = !state.saving,
                 variant = ButtonVariant.Default,
                 size = ButtonSize.Lg,
                 modifier = Modifier
@@ -227,9 +229,10 @@ fun AccountEditScreen(
 
             if (!state.isNew) {
                 Button(
-                    text = "删除账户",
+                    text = if (state.hasRecords) "归档账户" else "删除账户",
                     onClick = { confirmDelete = true },
-                    variant = ButtonVariant.Destructive,
+                    enabled = !state.saving,
+                    variant = if (state.hasRecords) ButtonVariant.Outline else ButtonVariant.Destructive,
                     size = ButtonSize.Default,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -247,22 +250,22 @@ fun AccountEditScreen(
             },
         ) {
             AlertDialogHeader(
-                title = "删除「${state.name}」？",
+                title = if (state.hasRecords) "归档「${state.name}」？" else "删除「${state.name}」？",
                 description = if (state.hasRecords) {
-                    "这个账户下已有记账记录，删除后这些记录也会一起删除，无法恢复。"
+                    "归档后将从账户列表和记账选项中隐藏，但会保留历史流水，不影响其他账户余额。"
                 } else {
-                    "删除后无法恢复。"
+                    "该账户暂无记账记录，删除后无法恢复。"
                 },
             )
             AlertDialogFooter {
                 AlertDialogCancel(onClick = { confirmDelete = false }, text = "取消")
                 AlertDialogAction(
-                    text = "删除",
+                    text = if (state.hasRecords) "归档" else "删除",
                     onClick = {
                         confirmDelete = false
                         viewModel.delete()
                     },
-                    variant = AlertDialogActionVariant.Destructive,
+                    variant = if (state.hasRecords) AlertDialogActionVariant.Default else AlertDialogActionVariant.Destructive,
                 )
             }
         }
@@ -271,13 +274,17 @@ fun AccountEditScreen(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TypeChips(selected: AccountType, onPick: (AccountType) -> Unit) {
+private fun TypeChips(
+    selected: AccountType,
+    allowed: List<AccountType>,
+    onPick: (AccountType) -> Unit,
+) {
     val colors = RikkaTheme.colors
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        typeOptions.forEach { (type, label) ->
+        typeOptions.filter { it.first in allowed }.forEach { (type, label) ->
             val isSelected = selected == type
             Box(
                 modifier = Modifier

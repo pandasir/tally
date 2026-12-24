@@ -7,8 +7,6 @@ import com.tally.data.backup.BackupManager
 import com.tally.data.db.AppDatabase
 import com.tally.data.db.SeedData
 import com.tally.data.repo.LedgerRepository
-import com.tally.domain.balancesOf
-import com.tally.domain.netWorthOf
 import com.tally.ui.accounts.AccountEditViewModel
 import com.tally.ui.accounts.AccountsViewModel
 import com.tally.ui.detail.DetailViewModel
@@ -19,9 +17,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 class AppContainer(private val app: Application) {
 
@@ -41,12 +36,7 @@ class AppContainer(private val app: Application) {
 
     /** 每日净值快照，供以后画曲线用。 */
     suspend fun snapshotToday() {
-        val snapshot = repository.loadAll()
-        val liveIds = snapshot.transactions.filter { it.deletedAt == null }.mapTo(HashSet()) { it.id }
-        val balances = balancesOf(snapshot.postings.filter { it.txnId in liveIds })
-        val netWorth = netWorthOf(snapshot.accounts, balances)
-        val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
-        repository.saveSnapshot(today, netWorth)
+        repository.refreshTodaySnapshot()
     }
 
     val viewModelFactory: ViewModelProvider.Factory get() = object : ViewModelProvider.Factory {

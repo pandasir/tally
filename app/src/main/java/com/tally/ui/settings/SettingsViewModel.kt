@@ -13,7 +13,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.text.SimpleDateFormat
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 data class BackupItem(
@@ -33,7 +34,8 @@ class SettingsViewModel(private val backup: BackupManager) : ViewModel() {
     private val _state = MutableStateFlow(SettingsUiState())
     val state: StateFlow<SettingsUiState> = _state.asStateFlow()
 
-    private val nameFormat = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.CHINA)
+    private val fileStampFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss", Locale.US)
+    private val displayFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", Locale.CHINA)
 
     init {
         refresh()
@@ -47,9 +49,7 @@ class SettingsViewModel(private val backup: BackupManager) : ViewModel() {
                         .removePrefix("tally-")
                         .removeSuffix(".json")
                     val label = runCatching {
-                        nameFormat.format(
-                            SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).parse(stamp)!!,
-                        )
+                        LocalDateTime.parse(stamp, fileStampFormat).format(displayFormat)
                     }.getOrDefault(stamp)
                     BackupItem(
                         file = file,

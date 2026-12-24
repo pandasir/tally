@@ -237,8 +237,8 @@ fun RecordScreen(viewModel: RecordViewModel, onClose: () -> Unit) {
     }
 
     picker?.let { target ->
-        // fromOptions / toOptions 已经按 kind 区分：支出 FROM=资产、TO=分类；
-        // 收入 FROM=分类、TO=资产；转账 两边都是资产
+        // fromOptions / toOptions 已经按 kind 区分：支出 FROM=资金账户、TO=分类；
+        // 收入 FROM=分类、TO=资金账户；转账 两边都是资金账户
         val list = if (target == PickerTarget.FROM) state.fromOptions else state.toOptions
         val currentId = if (target == PickerTarget.FROM) state.fromId else state.toId
 

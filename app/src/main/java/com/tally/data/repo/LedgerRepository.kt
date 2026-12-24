@@ -14,6 +14,7 @@ import com.tally.domain.displayAmount
 import com.tally.domain.netWorthOf
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import java.time.LocalDate
 
 data class LedgerSnapshot(
     val accounts: List<AccountEntity> = emptyList(),
@@ -21,12 +22,14 @@ data class LedgerSnapshot(
     val postings: List<PostingEntity> = emptyList(),
     val history: List<NetWorthSnapshotEntity> = emptyList(),
 ) {
+    private val accountById: Map<Long, AccountEntity> by lazy { accounts.associateBy { it.id } }
+    private val postingsByTxn: Map<Long, List<PostingEntity>> by lazy { postings.groupBy { it.txnId } }
     val balances: Map<Long, Long> by lazy { balancesOf(postings) }
     val netWorth: NetWorth by lazy { netWorthOf(accounts, balances) }
 
-    fun account(id: Long?): AccountEntity? = accounts.firstOrNull { it.id == id }
+    fun account(id: Long?): AccountEntity? = if (id == null) null else accountById[id]
 
-    fun postingsOf(txnId: Long): List<PostingEntity> = postings.filter { it.txnId == txnId }
+    fun postingsOf(txnId: Long): List<PostingEntity> = postingsByTxn[txnId].orEmpty()
 
     fun categories(categoryType: TxnKind): List<AccountEntity> = when (categoryType) {
         TxnKind.EXPENSE -> accounts.filter { it.type == com.tally.data.db.AccountType.EXPENSE }
@@ -46,12 +49,13 @@ class LedgerRepository(private val db: AppDatabase) {
     private val accountDao = db.accountDao()
     private val txnDao = db.transactionDao()
     private val postingDao = db.postingDao()
+    private val snapshotDao = db.snapshotDao()
 
     val snapshot: Flow<LedgerSnapshot> = combine(
         accountDao.observeAll(),
         txnDao.observeAll(),
         postingDao.observeAll(),
-        db.snapshotDao().observeAll(),
+        snapshotDao.observeAll(),
     ) { accounts, txns, postings, history ->
         LedgerSnapshot(accounts, txns, postings, history)
     }
@@ -64,38 +68,45 @@ class LedgerRepository(private val db: AppDatabase) {
         toAccountId: Long,
         occurredAt: Long,
         note: String? = null,
-    ): Long = db.withTransaction {
-        require(amountMinor > 0) { "金额必须大于 0" }
-        val txnId = txnDao.insert(
-            TransactionEntity(
-                occurredAt = occurredAt,
-                kind = kind,
-                note = note?.takeIf { it.isNotBlank() },
-            ),
-        )
-        val postings = listOf(
-            PostingEntity(txnId = txnId, accountId = fromAccountId, amountMinor = -amountMinor),
-            PostingEntity(txnId = txnId, accountId = toAccountId, amountMinor = amountMinor),
-        )
-        check(postings.sumOf { it.amountMinor } == 0L) { "分录不平衡" }
-        postingDao.insertAll(postings)
-        txnId
+    ): Long {
+        val txnId = db.withTransaction {
+            require(amountMinor > 0) { "金额必须大于 0" }
+            val id = txnDao.insert(
+                TransactionEntity(
+                    occurredAt = occurredAt,
+                    kind = kind,
+                    note = note?.takeIf { it.isNotBlank() },
+                ),
+            )
+            val postings = listOf(
+                PostingEntity(txnId = id, accountId = fromAccountId, amountMinor = -amountMinor),
+                PostingEntity(txnId = id, accountId = toAccountId, amountMinor = amountMinor),
+            )
+            check(postings.sumOf { it.amountMinor } == 0L) { "分录不平衡" }
+            postingDao.insertAll(postings)
+            id
+        }
+        refreshTodaySnapshot()
+        return txnId
     }
 
     suspend fun softDelete(txnId: Long) {
         txnDao.softDelete(txnId, System.currentTimeMillis())
+        refreshTodaySnapshot()
     }
 
     suspend fun restore(txnId: Long) {
         txnDao.restore(txnId)
+        refreshTodaySnapshot()
     }
 
     suspend fun archiveAccount(id: Long, archived: Boolean) {
         accountDao.setArchived(id, archived)
+        refreshTodaySnapshot()
     }
 
     suspend fun saveSnapshot(date: String, netWorth: NetWorth) {
-        db.snapshotDao().upsert(
+        snapshotDao.upsert(
             NetWorthSnapshotEntity(
                 date = date,
                 assetsMinor = netWorth.assets,
@@ -104,33 +115,54 @@ class LedgerRepository(private val db: AppDatabase) {
         )
     }
 
+    /** 刷新当日净值快照，保持与当前账本一致。 */
+    suspend fun refreshTodaySnapshot() {
+        val snapshot = loadAll()
+        val liveIds = snapshot.transactions.filter { it.deletedAt == null }.mapTo(HashSet()) { it.id }
+        val balances = balancesOf(snapshot.postings.filter { it.txnId in liveIds })
+        val netWorth = netWorthOf(snapshot.accounts, balances)
+        saveSnapshot(LocalDate.now().toString(), netWorth)
+    }
+
     suspend fun loadAll(): LedgerSnapshot {
         val accounts = accountDao.all()
         val txns = txnDao.all()
         val postings = postingDao.all()
-        return LedgerSnapshot(accounts, txns, postings)
+        val history = snapshotDao.all()
+        return LedgerSnapshot(accounts, txns, postings, history)
     }
 
     suspend fun replaceAll(
         accounts: List<AccountEntity>,
         transactions: List<TransactionEntity>,
         postings: List<PostingEntity>,
+        snapshots: List<NetWorthSnapshotEntity> = emptyList(),
     ) {
-        db.clearAllTables()
         db.withTransaction {
+            postingDao.deleteAll()
+            txnDao.deleteAll()
+            snapshotDao.deleteAll()
+            accountDao.deleteAll()
             accountDao.insertAll(accounts)
             txnDao.insertAll(transactions)
             postingDao.insertAll(postings)
+            if (snapshots.isNotEmpty()) {
+                snapshotDao.insertAll(snapshots)
+            }
+            ensureEquityAccount()
         }
+        refreshTodaySnapshot()
     }
 
     suspend fun ensureSeeded(seed: List<AccountEntity>) {
-        if (accountDao.count() == 0) {
-            accountDao.insertAll(seed)
-            return
+        db.withTransaction {
+            if (accountDao.count() == 0) {
+                accountDao.insertAll(seed)
+                return@withTransaction
+            }
+            // 老版本数据库补上权益账户
+            ensureEquityAccount()
         }
-        // 老版本数据库补上权益账户
-        ensureEquityAccount()
     }
 
     /** 余额调整用的对手方账户，不存在就建一个。 */
@@ -159,11 +191,13 @@ class LedgerRepository(private val db: AppDatabase) {
 
     suspend fun updateAccount(account: AccountEntity) = accountDao.update(account)
 
-    /** 删除账户，同时删掉用到它的交易（postings 随交易级联删除）。 */
-    suspend fun deleteAccount(accountId: Long) {
-        db.withTransaction {
-            postingDao.txnIdsOfAccount(accountId).forEach { txnDao.hardDelete(it) }
+    /** 仅当账户没有任何分录引用时物理删除，返回是否已删除。 */
+    suspend fun deleteAccountIfUnused(accountId: Long): Boolean = db.withTransaction {
+        if (postingDao.txnIdsOfAccount(accountId).isNotEmpty()) {
+            false
+        } else {
             accountDao.deleteById(accountId)
+            true
         }
     }
 
@@ -201,6 +235,7 @@ class LedgerRepository(private val db: AppDatabase) {
             check(postings.sumOf { it.amountMinor } == 0L) { "分录不平衡" }
             postingDao.insertAll(postings)
         }
+        refreshTodaySnapshot()
         return true
     }
 }

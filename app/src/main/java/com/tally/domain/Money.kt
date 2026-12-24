@@ -33,9 +33,8 @@ fun formatMinorNoSymbol(minor: Long): String = formatMinor(minor)
 /** 编辑框用：不带千分位，如 1234.56 */
 fun plainMinor(minor: Long): String {
     val negative = minor < 0
-    val abs = if (negative) -minor else minor
-    val yuan = abs / 100
-    val cents = abs % 100
+    val yuan = if (minor == Long.MIN_VALUE) -(minor / 100) else (if (negative) -minor else minor) / 100
+    val cents = if (minor == Long.MIN_VALUE) -(minor % 100) else (if (negative) -minor else minor) % 100
     return buildString {
         if (negative) append('-')
         append(yuan)
@@ -44,9 +43,12 @@ fun plainMinor(minor: Long): String {
     }
 }
 
-/** 输入框文本 -> 分。保留两位小数，多余截断。 */
+/** 输入框文本 -> 分。支持可选前导负号，保留两位小数（多余截断），溢出返回 null。 */
 fun parseDecimalToMinor(raw: String): Long? {
-    val text = raw.trim()
+    val trimmed = raw.trim()
+    if (trimmed.isEmpty()) return null
+    val negative = trimmed.startsWith('-')
+    val text = if (negative) trimmed.substring(1) else trimmed
     if (text.isEmpty() || text == ".") return null
     val parts = text.split('.')
     if (parts.size > 2) return null
@@ -54,9 +56,14 @@ fun parseDecimalToMinor(raw: String): Long? {
     if (intPart.any { !it.isDigit() }) return null
     val fracRaw = if (parts.size == 2) parts[1] else ""
     if (fracRaw.any { !it.isDigit() }) return null
-    val frac = fracRaw.padEnd(2, '0').take(2)
+    val frac = fracRaw.padEnd(2, '0').take(2).toLong()
     val intValue = intPart.toLongOrNull() ?: return null
-    return intValue * 100 + frac.toLong()
+    return try {
+        val total = Math.addExact(Math.multiplyExact(intValue, 100L), frac)
+        if (negative) Math.negateExact(total) else total
+    } catch (_: ArithmeticException) {
+        null
+    }
 }
 
 /**

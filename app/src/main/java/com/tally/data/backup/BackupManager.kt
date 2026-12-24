@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import com.tally.data.db.AccountEntity
 import com.tally.data.db.AccountType
+import com.tally.data.db.NetWorthSnapshotEntity
 import com.tally.data.db.PostingEntity
 import com.tally.data.db.TxnKind
 import com.tally.data.db.TransactionEntity
@@ -12,8 +13,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Date
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
@@ -33,11 +35,12 @@ class BackupManager(
     private val dir: File
         get() = File(context.filesDir, "backups").apply { mkdirs() }
 
-    private val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US)
+    private val stampFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss", Locale.US)
+    private val dayFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyyMMdd", Locale.US)
 
     suspend fun exportToLocalFile(): File = withContext(Dispatchers.IO) {
         val payload = buildPayload()
-        val file = File(dir, "tally-${stamp.format(Date())}.json")
+        val file = File(dir, "tally-${stampFormat.format(LocalDateTime.now())}.json")
         file.writeText(json.encodeToString(BackupFile.serializer(), payload))
         prune()
         file
@@ -60,7 +63,7 @@ class BackupManager(
 
     /** 每天最多自动备份一次，保留最近 7 个文件。 */
     suspend fun autoBackupIfDue(): File? = withContext(Dispatchers.IO) {
-        val today = SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())
+        val today = dayFormat.format(LocalDate.now())
         val exists = dir.listFiles()?.any { it.name.startsWith("tally-$today") } == true
         if (exists) null else exportToLocalFile()
     }
@@ -107,51 +110,124 @@ class BackupManager(
                     fxRate = it.fxRate,
                 )
             },
+            snapshots = snapshot.history.map {
+                NetWorthSnapshotDto(
+                    date = it.date,
+                    assetsMinor = it.assetsMinor,
+                    liabilitiesMinor = it.liabilitiesMinor,
+                )
+            },
         )
     }
 
     private suspend fun applyPayload(backup: BackupFile): BackupFile {
-        val accounts = backup.accounts.map {
-            AccountEntity(
-                id = it.id,
-                name = it.name,
-                type = runCatching { AccountType.valueOf(it.type) }.getOrDefault(AccountType.CASH),
-                parentId = it.parentId,
-                currency = it.currency,
-                sortOrder = it.sortOrder,
-                archived = it.archived,
-                creditLimit = it.creditLimit,
-                billDay = it.billDay,
-                dueDay = it.dueDay,
-            )
-        }
-        val transactions = backup.transactions.map {
-            TransactionEntity(
-                id = it.id,
-                occurredAt = it.occurredAt,
-                payee = it.payee,
-                note = it.note,
-                kind = runCatching { TxnKind.valueOf(it.kind) }.getOrDefault(TxnKind.EXPENSE),
-                createdAt = it.createdAt,
-                deletedAt = it.deletedAt,
-            )
-        }
-        val postings = backup.postings.map {
-            PostingEntity(
-                id = it.id,
-                txnId = it.txnId,
-                accountId = it.accountId,
-                amountMinor = it.amountMinor,
-                currency = it.currency,
-                fxRate = it.fxRate,
-            )
-        }
-        repository.replaceAll(accounts, transactions, postings)
+        val validated = BackupValidator.validateAndConvert(backup)
+        repository.replaceAll(
+            accounts = validated.accounts,
+            transactions = validated.transactions,
+            postings = validated.postings,
+            snapshots = validated.snapshots,
+        )
         return backup
     }
 
     private fun prune(keep: Int = 7) {
         val files = dir.listFiles()?.sortedByDescending { it.name } ?: return
         files.drop(keep).forEach { it.delete() }
+    }
+}
+
+internal data class ValidatedBackup(
+    val accounts: List<AccountEntity>,
+    val transactions: List<TransactionEntity>,
+    val postings: List<PostingEntity>,
+    val snapshots: List<NetWorthSnapshotEntity>,
+)
+
+internal object BackupValidator {
+    fun validateAndConvert(backup: BackupFile): ValidatedBackup {
+        require(backup.version == 1) { "不支持的备份版本：${backup.version}" }
+        require(backup.accounts.isNotEmpty()) { "备份文件中没有账户数据" }
+
+        val accountIds = HashSet<Long>(backup.accounts.size)
+        val accounts = backup.accounts.map { dto ->
+            require(accountIds.add(dto.id)) { "备份中存在重复的账户 ID：${dto.id}" }
+            val type = runCatching { AccountType.valueOf(dto.type) }
+                .getOrElse { throw IllegalArgumentException("未知的账户类型：${dto.type}") }
+            AccountEntity(
+                id = dto.id,
+                name = dto.name,
+                type = type,
+                parentId = dto.parentId,
+                currency = dto.currency,
+                sortOrder = dto.sortOrder,
+                archived = dto.archived,
+                creditLimit = dto.creditLimit,
+                billDay = dto.billDay,
+                dueDay = dto.dueDay,
+            )
+        }
+
+        val txnIds = HashSet<Long>(backup.transactions.size)
+        val transactions = backup.transactions.map { dto ->
+            require(txnIds.add(dto.id)) { "备份中存在重复的交易 ID：${dto.id}" }
+            val kind = runCatching { TxnKind.valueOf(dto.kind) }
+                .getOrElse { throw IllegalArgumentException("未知的交易类型：${dto.kind}") }
+            TransactionEntity(
+                id = dto.id,
+                occurredAt = dto.occurredAt,
+                payee = dto.payee,
+                note = dto.note,
+                kind = kind,
+                createdAt = dto.createdAt,
+                deletedAt = dto.deletedAt,
+            )
+        }
+
+        val postings = backup.postings.map { dto ->
+            require(dto.txnId in txnIds) { "分录引用了不存在的交易：${dto.txnId}" }
+            require(dto.accountId in accountIds) { "分录引用了不存在的账户：${dto.accountId}" }
+            PostingEntity(
+                id = dto.id,
+                txnId = dto.txnId,
+                accountId = dto.accountId,
+                amountMinor = dto.amountMinor,
+                currency = dto.currency,
+                fxRate = dto.fxRate,
+            )
+        }
+
+        val postingsByTxn = postings.groupBy { it.txnId }
+        for (txn in transactions) {
+            val list = postingsByTxn[txn.id].orEmpty()
+            require(list.size >= 2) { "交易 ${txn.id} 分录不足两条" }
+            var sum = 0L
+            for (p in list) {
+                sum = try {
+                    Math.addExact(sum, p.amountMinor)
+                } catch (_: ArithmeticException) {
+                    throw IllegalArgumentException("交易 ${txn.id} 分录金额溢出")
+                }
+            }
+            require(sum == 0L) { "交易 ${txn.id} 分录不平衡（差额 $sum）" }
+        }
+
+        val snapshotDates = HashSet<String>(backup.snapshots.size)
+        val snapshots = backup.snapshots.map { dto ->
+            require(dto.date.isNotBlank()) { "净值快照日期不能为空" }
+            require(snapshotDates.add(dto.date)) { "备份中存在重复的净值快照日期：${dto.date}" }
+            NetWorthSnapshotEntity(
+                date = dto.date,
+                assetsMinor = dto.assetsMinor,
+                liabilitiesMinor = dto.liabilitiesMinor,
+            )
+        }
+
+        return ValidatedBackup(
+            accounts = accounts,
+            transactions = transactions,
+            postings = postings,
+            snapshots = snapshots,
+        )
     }
 }
