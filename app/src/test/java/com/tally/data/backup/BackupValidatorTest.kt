@@ -140,4 +140,94 @@ class BackupValidatorTest {
             BackupValidator.validateAndConvert(backup)
         }
     }
+
+    @Test
+    fun `backup with bill import metadata batches and account mappings converts cleanly`() {
+        val backup = validBackup().copy(
+            transactions = listOf(
+                TransactionDto(
+                    id = 1,
+                    occurredAt = 1_700_000_000_000L,
+                    payee = "瑞幸咖啡",
+                    kind = TxnKind.EXPENSE.name,
+                    source = "ALIPAY",
+                    externalId = "202612010001",
+                    importBatchId = 7L,
+                ),
+            ),
+            importBatches = listOf(
+                ImportBatchDto(
+                    id = 7L,
+                    source = "ALIPAY",
+                    fileName = "alipay_202612.csv",
+                    importedAt = 1_700_000_010_000L,
+                    importedCount = 1,
+                    skippedCount = 0,
+                ),
+            ),
+            accountImportMappings = listOf(
+                AccountImportMappingDto(
+                    source = "ALIPAY",
+                    rawMethodName = "招商银行储蓄卡(1234)",
+                    accountId = 1L,
+                    updatedAt = 1_700_000_010_000L,
+                ),
+            ),
+        )
+        val encoded = json.encodeToString(BackupFile.serializer(), backup)
+        val decoded = json.decodeFromString(BackupFile.serializer(), encoded)
+        val result = BackupValidator.validateAndConvert(decoded)
+        assertEquals("ALIPAY", result.transactions.first().source)
+        assertEquals("202612010001", result.transactions.first().externalId)
+        assertEquals(7L, result.transactions.first().importBatchId)
+        assertEquals(1, result.importBatches.size)
+        assertEquals(1, result.accountImportMappings.size)
+    }
+
+    @Test
+    fun `account import mapping referencing missing account is rejected`() {
+        val backup = validBackup().copy(
+            accountImportMappings = listOf(
+                AccountImportMappingDto(
+                    source = "WECHAT",
+                    rawMethodName = "招行卡(9999)",
+                    accountId = 999L,
+                ),
+            ),
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            BackupValidator.validateAndConvert(backup)
+        }
+    }
+
+    @Test
+    fun `duplicate externalId for same source is rejected`() {
+        val backup = validBackup().copy(
+            transactions = listOf(
+                TransactionDto(
+                    id = 1,
+                    occurredAt = 1_700_000_000_000L,
+                    kind = TxnKind.EXPENSE.name,
+                    source = "WECHAT",
+                    externalId = "WX123",
+                ),
+                TransactionDto(
+                    id = 2,
+                    occurredAt = 1_700_000_060_000L,
+                    kind = TxnKind.EXPENSE.name,
+                    source = "WECHAT",
+                    externalId = "WX123",
+                ),
+            ),
+            postings = listOf(
+                PostingDto(id = 1, txnId = 1, accountId = 1, amountMinor = -1000),
+                PostingDto(id = 2, txnId = 1, accountId = 100, amountMinor = 1000),
+                PostingDto(id = 3, txnId = 2, accountId = 1, amountMinor = -1000),
+                PostingDto(id = 4, txnId = 2, accountId = 100, amountMinor = 1000),
+            ),
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            BackupValidator.validateAndConvert(backup)
+        }
+    }
 }

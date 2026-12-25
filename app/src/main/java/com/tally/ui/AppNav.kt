@@ -61,6 +61,8 @@ import com.tally.ui.components.HybridBackground
 import com.tally.ui.detail.DetailScreen
 import com.tally.ui.detail.DetailViewModel
 import com.tally.ui.home.HomeScreen
+import com.tally.ui.importing.BillImportScreen
+import com.tally.ui.importing.BillImportViewModel
 import com.tally.ui.record.RecordScreen
 import com.tally.ui.record.RecordViewModel
 import com.tally.ui.settings.SettingsScreen
@@ -82,6 +84,7 @@ object Routes {
     const val DETAIL = "detail"
     const val ACCOUNTS = "accounts"
     const val SETTINGS = "settings"
+    const val BILL_IMPORT = "bill_import"
     const val RECORD_ROUTE = "record?kind={kind}"
 
     fun record(kind: TxnKind = TxnKind.EXPENSE): String = "record?kind=${kind.name}"
@@ -185,7 +188,14 @@ fun AppNav(
                 }
                 composable(Routes.SETTINGS) {
                     val vm: SettingsViewModel = viewModel(factory = container.viewModelFactory)
-                    SettingsScreen(vm)
+                    SettingsScreen(
+                        viewModel = vm,
+                        onOpenBillImport = { navController.navigate(Routes.BILL_IMPORT) },
+                    )
+                }
+                composable(Routes.BILL_IMPORT) {
+                    val vm: BillImportViewModel = viewModel(factory = container.viewModelFactory)
+                    BillImportScreen(vm, onClose = { navController.popBackStack() })
                 }
                 composable(
                     route = Routes.RECORD_ROUTE,

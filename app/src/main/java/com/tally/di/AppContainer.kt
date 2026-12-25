@@ -11,6 +11,8 @@ import com.tally.ui.accounts.AccountEditViewModel
 import com.tally.ui.accounts.AccountsViewModel
 import com.tally.ui.detail.DetailViewModel
 import com.tally.ui.home.HomeViewModel
+import com.tally.ui.importing.BillImportViewModel
+import com.tally.ui.importing.RepositoryBillImportGateway
 import com.tally.ui.record.RecordViewModel
 import com.tally.ui.settings.SettingsViewModel
 import kotlinx.coroutines.CoroutineScope
@@ -46,7 +48,9 @@ class AppContainer(private val app: Application) {
             modelClass.isAssignableFrom(DetailViewModel::class.java) -> DetailViewModel(repository) as T
             modelClass.isAssignableFrom(AccountsViewModel::class.java) -> AccountsViewModel(repository) as T
             modelClass.isAssignableFrom(AccountEditViewModel::class.java) -> AccountEditViewModel(repository) as T
-            modelClass.isAssignableFrom(SettingsViewModel::class.java) -> SettingsViewModel(backup) as T
+            modelClass.isAssignableFrom(SettingsViewModel::class.java) -> SettingsViewModel(backup, repository) as T
+            modelClass.isAssignableFrom(BillImportViewModel::class.java) ->
+                BillImportViewModel(RepositoryBillImportGateway(repository)) as T
             modelClass.isAssignableFrom(RecordViewModel::class.java) -> RecordViewModel(repository) as T
             else -> error("未知的 ViewModel: $modelClass")
         }

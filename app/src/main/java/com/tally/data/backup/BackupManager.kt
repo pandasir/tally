@@ -3,7 +3,9 @@ package com.tally.data.backup
 import android.content.Context
 import android.net.Uri
 import com.tally.data.db.AccountEntity
+import com.tally.data.db.AccountImportMappingEntity
 import com.tally.data.db.AccountType
+import com.tally.data.db.ImportBatchEntity
 import com.tally.data.db.NetWorthSnapshotEntity
 import com.tally.data.db.PostingEntity
 import com.tally.data.db.TxnKind
@@ -73,6 +75,8 @@ class BackupManager(
 
     private suspend fun buildPayload(): BackupFile {
         val snapshot = repository.loadAll()
+        val batches = repository.loadImportBatches()
+        val mappings = repository.loadAccountImportMappings()
         return BackupFile(
             exportedAt = System.currentTimeMillis(),
             accounts = snapshot.accounts.map {
@@ -98,6 +102,9 @@ class BackupManager(
                     kind = it.kind.name,
                     createdAt = it.createdAt,
                     deletedAt = it.deletedAt,
+                    source = it.source,
+                    externalId = it.externalId,
+                    importBatchId = it.importBatchId,
                 )
             },
             postings = snapshot.postings.map {
@@ -117,6 +124,25 @@ class BackupManager(
                     liabilitiesMinor = it.liabilitiesMinor,
                 )
             },
+            importBatches = batches.map {
+                ImportBatchDto(
+                    id = it.id,
+                    source = it.source,
+                    fileName = it.fileName,
+                    importedAt = it.importedAt,
+                    importedCount = it.importedCount,
+                    skippedCount = it.skippedCount,
+                    undoneAt = it.undoneAt,
+                )
+            },
+            accountImportMappings = mappings.map {
+                AccountImportMappingDto(
+                    source = it.source,
+                    rawMethodName = it.rawMethodName,
+                    accountId = it.accountId,
+                    updatedAt = it.updatedAt,
+                )
+            },
         )
     }
 
@@ -127,6 +153,8 @@ class BackupManager(
             transactions = validated.transactions,
             postings = validated.postings,
             snapshots = validated.snapshots,
+            importBatches = validated.importBatches,
+            accountImportMappings = validated.accountImportMappings,
         )
         return backup
     }
@@ -142,6 +170,8 @@ internal data class ValidatedBackup(
     val transactions: List<TransactionEntity>,
     val postings: List<PostingEntity>,
     val snapshots: List<NetWorthSnapshotEntity>,
+    val importBatches: List<ImportBatchEntity> = emptyList(),
+    val accountImportMappings: List<AccountImportMappingEntity> = emptyList(),
 )
 
 internal object BackupValidator {
@@ -168,11 +198,36 @@ internal object BackupValidator {
             )
         }
 
+        val batchIds = HashSet<Long>(backup.importBatches.size)
+        val importBatches = backup.importBatches.map { dto ->
+            require(batchIds.add(dto.id)) { "备份中存在重复的导入批次 ID：${dto.id}" }
+            require(dto.source.isNotBlank()) { "导入批次来源不能为空" }
+            require(dto.fileName.isNotBlank()) { "导入批次文件名不能为空" }
+            ImportBatchEntity(
+                id = dto.id,
+                source = dto.source,
+                fileName = dto.fileName,
+                importedAt = dto.importedAt,
+                importedCount = dto.importedCount,
+                skippedCount = dto.skippedCount,
+                undoneAt = dto.undoneAt,
+            )
+        }
+
         val txnIds = HashSet<Long>(backup.transactions.size)
+        val externalKeys = HashSet<Pair<String, String>>()
         val transactions = backup.transactions.map { dto ->
             require(txnIds.add(dto.id)) { "备份中存在重复的交易 ID：${dto.id}" }
             val kind = runCatching { TxnKind.valueOf(dto.kind) }
                 .getOrElse { throw IllegalArgumentException("未知的交易类型：${dto.kind}") }
+            if (dto.importBatchId != null) {
+                require(dto.importBatchId in batchIds) { "交易 ${dto.id} 引用了不存在的导入批次：${dto.importBatchId}" }
+            }
+            if (dto.source != null && dto.externalId != null) {
+                require(externalKeys.add(dto.source to dto.externalId)) {
+                    "备份中存在重复的外部订单号：${dto.source}/${dto.externalId}"
+                }
+            }
             TransactionEntity(
                 id = dto.id,
                 occurredAt = dto.occurredAt,
@@ -181,6 +236,9 @@ internal object BackupValidator {
                 kind = kind,
                 createdAt = dto.createdAt,
                 deletedAt = dto.deletedAt,
+                source = dto.source,
+                externalId = dto.externalId,
+                importBatchId = dto.importBatchId,
             )
         }
 
@@ -223,11 +281,29 @@ internal object BackupValidator {
             )
         }
 
+        val mappingKeys = HashSet<Pair<String, String>>(backup.accountImportMappings.size)
+        val accountImportMappings = backup.accountImportMappings.map { dto ->
+            require(dto.source.isNotBlank()) { "账户映射来源不能为空" }
+            require(dto.rawMethodName.isNotBlank()) { "账户映射支付方式名称不能为空" }
+            require(dto.accountId in accountIds) { "账户映射引用了不存在的账户：${dto.accountId}" }
+            require(mappingKeys.add(dto.source to dto.rawMethodName)) {
+                "备份中存在重复的账户映射：${dto.source}/${dto.rawMethodName}"
+            }
+            AccountImportMappingEntity(
+                source = dto.source,
+                rawMethodName = dto.rawMethodName,
+                accountId = dto.accountId,
+                updatedAt = dto.updatedAt,
+            )
+        }
+
         return ValidatedBackup(
             accounts = accounts,
             transactions = transactions,
             postings = postings,
             snapshots = snapshots,
+            importBatches = importBatches,
+            accountImportMappings = accountImportMappings,
         )
     }
 }

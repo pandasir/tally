@@ -10,6 +10,8 @@ data class BackupFile(
     val transactions: List<TransactionDto> = emptyList(),
     val postings: List<PostingDto> = emptyList(),
     val snapshots: List<NetWorthSnapshotDto> = emptyList(),
+    val importBatches: List<ImportBatchDto> = emptyList(),
+    val accountImportMappings: List<AccountImportMappingDto> = emptyList(),
 )
 
 @Serializable
@@ -35,6 +37,9 @@ data class TransactionDto(
     val kind: String,
     val createdAt: Long = 0L,
     val deletedAt: Long? = null,
+    val source: String? = null,
+    val externalId: String? = null,
+    val importBatchId: Long? = null,
 )
 
 @Serializable
@@ -52,4 +57,23 @@ data class NetWorthSnapshotDto(
     val date: String,
     val assetsMinor: Long,
     val liabilitiesMinor: Long,
+)
+
+@Serializable
+data class ImportBatchDto(
+    val id: Long,
+    val source: String,
+    val fileName: String,
+    val importedAt: Long,
+    val importedCount: Int,
+    val skippedCount: Int,
+    val undoneAt: Long? = null,
+)
+
+@Serializable
+data class AccountImportMappingDto(
+    val source: String,
+    val rawMethodName: String,
+    val accountId: Long,
+    val updatedAt: Long = 0L,
 )

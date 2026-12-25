@@ -75,6 +75,12 @@ interface TransactionDao {
     @Query("DELETE FROM transactions WHERE id = :id")
     suspend fun hardDelete(id: Long)
 
+    @Query("DELETE FROM transactions WHERE importBatchId = :batchId")
+    suspend fun deleteByImportBatch(batchId: Long): Int
+
+    @Query("SELECT externalId FROM transactions WHERE source = :source AND externalId IS NOT NULL")
+    suspend fun existingExternalIds(source: String): List<String>
+
     @Query("DELETE FROM transactions")
     suspend fun deleteAll()
 }
@@ -125,5 +131,44 @@ interface SnapshotDao {
     suspend fun insertAll(items: List<NetWorthSnapshotEntity>)
 
     @Query("DELETE FROM net_worth_snapshots")
+    suspend fun deleteAll()
+}
+
+@Dao
+interface ImportBatchDao {
+    @Query("SELECT * FROM import_batches ORDER BY importedAt DESC, id DESC")
+    fun observeAll(): Flow<List<ImportBatchEntity>>
+
+    @Query("SELECT * FROM import_batches ORDER BY importedAt DESC, id DESC")
+    suspend fun all(): List<ImportBatchEntity>
+
+    @Query("SELECT * FROM import_batches WHERE id = :id")
+    suspend fun byId(id: Long): ImportBatchEntity?
+
+    @Insert
+    suspend fun insert(item: ImportBatchEntity): Long
+
+    @Insert
+    suspend fun insertAll(items: List<ImportBatchEntity>)
+
+    @Query("UPDATE import_batches SET undoneAt = :ts WHERE id = :id")
+    suspend fun markUndone(id: Long, ts: Long)
+
+    @Query("DELETE FROM import_batches")
+    suspend fun deleteAll()
+}
+
+@Dao
+interface AccountImportMappingDao {
+    @Query("SELECT * FROM account_import_mappings ORDER BY source, rawMethodName")
+    suspend fun all(): List<AccountImportMappingEntity>
+
+    @Query("SELECT * FROM account_import_mappings WHERE source = :source")
+    suspend fun bySource(source: String): List<AccountImportMappingEntity>
+
+    @Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(items: List<AccountImportMappingEntity>)
+
+    @Query("DELETE FROM account_import_mappings")
     suspend fun deleteAll()
 }

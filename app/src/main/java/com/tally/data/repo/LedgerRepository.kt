@@ -2,8 +2,10 @@ package com.tally.data.repo
 
 import androidx.room.withTransaction
 import com.tally.data.db.AccountEntity
+import com.tally.data.db.AccountImportMappingEntity
 import com.tally.data.db.AccountType
 import com.tally.data.db.AppDatabase
+import com.tally.data.db.ImportBatchEntity
 import com.tally.data.db.NetWorthSnapshotEntity
 import com.tally.data.db.PostingEntity
 import com.tally.data.db.TxnKind
@@ -44,12 +46,27 @@ data class LedgerSnapshot(
         get() = accounts.filter { it.type.isLiability && !it.archived }
 }
 
+data class ImportedTxnInput(
+    val kind: TxnKind,
+    val amountMinor: Long,
+    val fromAccountId: Long,
+    val toAccountId: Long,
+    val occurredAt: Long,
+    val payee: String? = null,
+    val note: String? = null,
+    val externalId: String? = null,
+)
+
 class LedgerRepository(private val db: AppDatabase) {
 
     private val accountDao = db.accountDao()
     private val txnDao = db.transactionDao()
     private val postingDao = db.postingDao()
     private val snapshotDao = db.snapshotDao()
+    private val importBatchDao = db.importBatchDao()
+    private val accountImportMappingDao = db.accountImportMappingDao()
+
+    val importBatches: Flow<List<ImportBatchEntity>> = importBatchDao.observeAll()
 
     val snapshot: Flow<LedgerSnapshot> = combine(
         accountDao.observeAll(),
@@ -137,21 +154,107 @@ class LedgerRepository(private val db: AppDatabase) {
         transactions: List<TransactionEntity>,
         postings: List<PostingEntity>,
         snapshots: List<NetWorthSnapshotEntity> = emptyList(),
+        importBatches: List<ImportBatchEntity> = emptyList(),
+        accountImportMappings: List<AccountImportMappingEntity> = emptyList(),
     ) {
         db.withTransaction {
             postingDao.deleteAll()
             txnDao.deleteAll()
             snapshotDao.deleteAll()
+            importBatchDao.deleteAll()
+            accountImportMappingDao.deleteAll()
             accountDao.deleteAll()
             accountDao.insertAll(accounts)
+            if (importBatches.isNotEmpty()) {
+                importBatchDao.insertAll(importBatches)
+            }
             txnDao.insertAll(transactions)
             postingDao.insertAll(postings)
             if (snapshots.isNotEmpty()) {
                 snapshotDao.insertAll(snapshots)
             }
+            if (accountImportMappings.isNotEmpty()) {
+                accountImportMappingDao.upsertAll(accountImportMappings)
+            }
             ensureEquityAccount()
         }
         refreshTodaySnapshot()
+    }
+
+    // ------------------------------------------------------------ 账单导入
+
+    suspend fun loadImportBatches(): List<ImportBatchEntity> = importBatchDao.all()
+
+    suspend fun loadAccountImportMappings(source: String? = null): List<AccountImportMappingEntity> =
+        if (source == null) accountImportMappingDao.all() else accountImportMappingDao.bySource(source)
+
+    suspend fun existingExternalIds(source: String): Set<String> =
+        txnDao.existingExternalIds(source).toHashSet()
+
+    /**
+     * 原子提交一次账单导入：保存账户映射、创建导入批次、写入所有平衡分录，并刷新当日净值快照。
+     */
+    suspend fun commitBillImport(
+        source: String,
+        fileName: String,
+        skippedCount: Int,
+        items: List<ImportedTxnInput>,
+        newMappings: List<AccountImportMappingEntity> = emptyList(),
+    ): ImportBatchEntity {
+        val batch = db.withTransaction {
+            if (newMappings.isNotEmpty()) {
+                accountImportMappingDao.upsertAll(newMappings)
+            }
+            val now = System.currentTimeMillis()
+            val batchEntity = ImportBatchEntity(
+                source = source,
+                fileName = fileName,
+                importedAt = now,
+                importedCount = items.size,
+                skippedCount = skippedCount,
+            )
+            val batchId = importBatchDao.insert(batchEntity)
+            for (item in items) {
+                require(item.amountMinor > 0) { "金额必须大于 0" }
+                val txnId = txnDao.insert(
+                    TransactionEntity(
+                        occurredAt = item.occurredAt,
+                        payee = item.payee?.takeIf { it.isNotBlank() },
+                        note = item.note?.takeIf { it.isNotBlank() },
+                        kind = item.kind,
+                        createdAt = now,
+                        source = source,
+                        externalId = item.externalId?.takeIf { it.isNotBlank() },
+                        importBatchId = batchId,
+                    ),
+                )
+                val postings = listOf(
+                    PostingEntity(txnId = txnId, accountId = item.fromAccountId, amountMinor = -item.amountMinor),
+                    PostingEntity(txnId = txnId, accountId = item.toAccountId, amountMinor = item.amountMinor),
+                )
+                check(postings.sumOf { it.amountMinor } == 0L) { "分录不平衡" }
+                postingDao.insertAll(postings)
+            }
+            batchEntity.copy(id = batchId)
+        }
+        refreshTodaySnapshot()
+        return batch
+    }
+
+    /**
+     * 撤销导入批次：原子硬删除该批次所有交易（级联删除分录）并标记批次已撤销，
+     * 释放订单号唯一约束以便用户修正映射后重新导入同一份账单。
+     */
+    suspend fun undoImportBatch(batchId: Long): Int {
+        val deleted = db.withTransaction {
+            val batch = importBatchDao.byId(batchId) ?: return@withTransaction 0
+            if (batch.undoneAt != null) return@withTransaction 0
+            val count = txnDao.deleteByImportBatch(batchId)
+            importBatchDao.markUndone(batchId, System.currentTimeMillis())
+            count
+        }
+        refreshTodaySnapshot()
+        return deleted
     }
 
     suspend fun ensureSeeded(seed: List<AccountEntity>) {

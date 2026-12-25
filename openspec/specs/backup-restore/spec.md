@@ -38,3 +38,14 @@ The system SHALL include net worth snapshots in exported JSON backups, restore t
 #### Scenario: Restoring an older backup without snapshots or equity account
 - **WHEN** a user imports a valid version-1 backup file that omits the snapshots field and has no equity account
 - **THEN** the accounts, transactions, and postings are restored cleanly, snapshots default to empty, and the system creates the equity account automatically
+
+### Requirement: Bill import metadata, batches, and account mappings are preserved across backup and restore
+The system SHALL include transaction import provenance (`source`, `externalId`, `importBatchId`), import batch history, and saved payment-method account mappings in exported JSON backups, restore them atomically when present, and remain backward-compatible with older backups that omit these fields.
+
+#### Scenario: Round-trip backup and restore preserves deduplication and account mappings
+- **WHEN** a user imports an Alipay or WeChat bill, exports a JSON backup, and restores from that backup
+- **THEN** all transaction provenance fields, import batches, and saved payment-method account mappings are restored, and re-importing the same bill continues to skip already-imported order numbers
+
+#### Scenario: Restoring an older backup without bill import fields
+- **WHEN** a user restores a valid version-1 JSON backup created before bill import was introduced
+- **THEN** accounts, transactions, postings, and net worth snapshots restore cleanly with import provenance defaulting to null and import batches and account mappings defaulting to empty

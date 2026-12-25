@@ -44,7 +44,11 @@ data class AccountEntity(
 
 @Entity(
     tableName = "transactions",
-    indices = [Index("occurredAt")],
+    indices = [
+        Index("occurredAt"),
+        Index(value = ["source", "externalId"], unique = true),
+        Index("importBatchId"),
+    ],
 )
 data class TransactionEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -55,6 +59,12 @@ data class TransactionEntity(
     val createdAt: Long = System.currentTimeMillis(),
     /** 软删除：回收站 */
     val deletedAt: Long? = null,
+    /** 导入来源：ALIPAY / WECHAT，手动记账为 null */
+    val source: String? = null,
+    /** 外部交易订单号，与 source 联合唯一用于幂等去重 */
+    val externalId: String? = null,
+    /** 所属导入批次，用于一键撤销 */
+    val importBatchId: Long? = null,
 )
 
 /**
@@ -93,4 +103,35 @@ data class NetWorthSnapshotEntity(
     @PrimaryKey val date: String,
     val assetsMinor: Long,
     val liabilitiesMinor: Long,
+)
+
+@Entity(tableName = "import_batches")
+data class ImportBatchEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val source: String,
+    val fileName: String,
+    val importedAt: Long = System.currentTimeMillis(),
+    val importedCount: Int,
+    val skippedCount: Int,
+    val undoneAt: Long? = null,
+)
+
+@Entity(
+    tableName = "account_import_mappings",
+    primaryKeys = ["source", "rawMethodName"],
+    foreignKeys = [
+        ForeignKey(
+            entity = AccountEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["accountId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index("accountId")],
+)
+data class AccountImportMappingEntity(
+    val source: String,
+    val rawMethodName: String,
+    val accountId: Long,
+    val updatedAt: Long = System.currentTimeMillis(),
 )

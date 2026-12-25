@@ -6,6 +6,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,21 +21,33 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
+import com.tally.data.db.ImportBatchEntity
+import com.tally.data.importing.BillSource
 import com.tally.ui.components.ScreenHeader
 import com.tally.ui.components.TallyCard
 import com.tally.ui.components.TallyDivider
 import com.tally.ui.theme.positiveColor
 import kotlinx.coroutines.launch
+import zed.rainxch.rikkaui.components.ui.alertdialog.AlertDialog
+import zed.rainxch.rikkaui.components.ui.alertdialog.AlertDialogAction
+import zed.rainxch.rikkaui.components.ui.alertdialog.AlertDialogActionVariant
+import zed.rainxch.rikkaui.components.ui.alertdialog.AlertDialogCancel
+import zed.rainxch.rikkaui.components.ui.alertdialog.AlertDialogFooter
+import zed.rainxch.rikkaui.components.ui.alertdialog.AlertDialogHeader
 import zed.rainxch.rikkaui.components.ui.badge.Badge
 import zed.rainxch.rikkaui.components.ui.badge.BadgeSize
 import zed.rainxch.rikkaui.components.ui.badge.BadgeVariant
@@ -44,6 +57,13 @@ import zed.rainxch.rikkaui.components.ui.button.ButtonVariant
 import zed.rainxch.rikkaui.components.ui.text.Text
 import zed.rainxch.rikkaui.components.ui.text.TextVariant
 import zed.rainxch.rikkaui.foundation.RikkaTheme
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+private val batchTimeFormat: DateTimeFormatter =
+    DateTimeFormatter.ofPattern("MM-dd HH:mm", Locale.CHINA).withZone(ZoneId.systemDefault())
 
 @Composable
 private fun SettingsSectionTitle(emoji: String, title: String) {
@@ -69,11 +89,15 @@ private fun SettingsSectionTitle(emoji: String, title: String) {
 }
 
 @Composable
-fun SettingsScreen(viewModel: SettingsViewModel) {
+fun SettingsScreen(
+    viewModel: SettingsViewModel,
+    onOpenBillImport: () -> Unit = {},
+) {
     val state by viewModel.state.collectAsState()
     val colors = RikkaTheme.colors
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    var pendingUndoBatch by remember { mutableStateOf<ImportBatchEntity?>(null) }
 
     val importLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument(),
@@ -90,6 +114,70 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
     ) {
         item {
             ScreenHeader(title = "设置", subtitle = "备份与数据")
+        }
+
+        item {
+            TallyCard(contentPadding = PaddingValues(16.dp)) {
+                SettingsSectionTitle("📥", "账单导入")
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = "离线导入支付宝与微信官方账单（支持 .csv、.xlsx 及加密 .zip），自动去重并支持按批次撤销。",
+                    variant = TextVariant.Muted,
+                    style = TextStyle(fontSize = 13.sp, lineHeight = 19.sp),
+                )
+                Spacer(Modifier.height(14.dp))
+                Button(
+                    text = "导入支付宝 / 微信账单",
+                    onClick = onOpenBillImport,
+                    enabled = !state.busy,
+                    variant = ButtonVariant.Default,
+                    size = ButtonSize.Default,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (state.importBatches.isNotEmpty()) {
+                    Spacer(Modifier.height(14.dp))
+                    TallyDivider()
+                    state.importBatches.take(5).forEachIndexed { idx, batch ->
+                        if (idx > 0) TallyDivider()
+                        val sourceLabel = runCatching { BillSource.valueOf(batch.source).label }
+                            .getOrDefault(batch.source)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "$sourceLabel · ${batch.fileName}",
+                                    variant = TextVariant.P,
+                                    color = colors.onBackground,
+                                    style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = "${batchTimeFormat.format(Instant.ofEpochMilli(batch.importedAt))} · 导入 ${batch.importedCount} 笔",
+                                    variant = TextVariant.Muted,
+                                    style = TextStyle(fontSize = 11.sp),
+                                )
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            if (batch.undoneAt != null) {
+                                Badge(text = "已撤销", variant = BadgeVariant.Outline, size = BadgeSize.Sm)
+                            } else {
+                                Button(
+                                    text = "撤销",
+                                    onClick = { pendingUndoBatch = batch },
+                                    enabled = !state.busy,
+                                    variant = ButtonVariant.Outline,
+                                    size = ButtonSize.Sm,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         item {
@@ -210,6 +298,34 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                     Badge(text = "本地存储", variant = BadgeVariant.Outline, size = BadgeSize.Sm)
                     Badge(text = "JSON 备份", variant = BadgeVariant.Outline, size = BadgeSize.Sm)
                 }
+            }
+        }
+    }
+
+    val undoTarget = pendingUndoBatch
+    if (undoTarget != null) {
+        AlertDialog(
+            open = true,
+            onDismiss = { pendingUndoBatch = null },
+            onConfirm = {
+                pendingUndoBatch = null
+                viewModel.undoImportBatch(undoTarget.id)
+            },
+        ) {
+            AlertDialogHeader(
+                title = "撤销本次导入？",
+                description = "将彻底删除「${undoTarget.fileName}」导入的 ${undoTarget.importedCount} 笔交易并重新计算净资产，之后可重新导入该账单。",
+            )
+            AlertDialogFooter {
+                AlertDialogCancel(text = "取消", onClick = { pendingUndoBatch = null })
+                AlertDialogAction(
+                    text = "确认撤销",
+                    variant = AlertDialogActionVariant.Destructive,
+                    onClick = {
+                        pendingUndoBatch = null
+                        viewModel.undoImportBatch(undoTarget.id)
+                    },
+                )
             }
         }
     }

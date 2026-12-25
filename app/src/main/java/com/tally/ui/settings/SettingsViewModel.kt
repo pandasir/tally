@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tally.data.backup.BackupFile
 import com.tally.data.backup.BackupManager
+import com.tally.data.db.ImportBatchEntity
+import com.tally.data.repo.LedgerRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -25,11 +27,15 @@ data class BackupItem(
 
 data class SettingsUiState(
     val backups: List<BackupItem> = emptyList(),
+    val importBatches: List<ImportBatchEntity> = emptyList(),
     val message: String? = null,
     val busy: Boolean = false,
 )
 
-class SettingsViewModel(private val backup: BackupManager) : ViewModel() {
+class SettingsViewModel(
+    private val backup: BackupManager,
+    private val repository: LedgerRepository,
+) : ViewModel() {
 
     private val _state = MutableStateFlow(SettingsUiState())
     val state: StateFlow<SettingsUiState> = _state.asStateFlow()
@@ -39,6 +45,11 @@ class SettingsViewModel(private val backup: BackupManager) : ViewModel() {
 
     init {
         refresh()
+        viewModelScope.launch {
+            repository.importBatches.collect { batches ->
+                _state.update { it.copy(importBatches = batches) }
+            }
+        }
     }
 
     fun refresh() {
@@ -63,6 +74,24 @@ class SettingsViewModel(private val backup: BackupManager) : ViewModel() {
     }
 
     fun clearMessage() = _state.update { it.copy(message = null) }
+
+    fun undoImportBatch(batchId: Long) {
+        viewModelScope.launch {
+            _state.update { it.copy(busy = true) }
+            val result = runCatching {
+                withContext(Dispatchers.IO) { repository.undoImportBatch(batchId) }
+            }
+            _state.update {
+                it.copy(
+                    busy = false,
+                    message = result.fold(
+                        onSuccess = { count -> "已撤销本次导入（删除 $count 笔交易）" },
+                        onFailure = { err -> "撤销失败：${err.message}" },
+                    ),
+                )
+            }
+        }
+    }
 
     suspend fun exportNow(): File = withContext(Dispatchers.IO) {
         _state.update { it.copy(busy = true) }
