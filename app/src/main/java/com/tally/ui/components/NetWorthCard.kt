@@ -32,12 +32,17 @@ import zed.rainxch.rikkaui.foundation.RikkaTheme
 
 /** 净资产主卡片：白底细边，大号黑色数字 + 一条资产占比进度。 */
 @Composable
-fun NetWorthCard(netWorth: NetWorth, modifier: Modifier = Modifier) {
+fun NetWorthCard(
+    netWorth: NetWorth,
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+) {
     val colors = RikkaTheme.colors
 
     FrostedCard(
         modifier = modifier,
         contentPadding = PaddingValues(18.dp),
+        onClick = onClick,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -47,7 +52,7 @@ fun NetWorthCard(netWorth: NetWorth, modifier: Modifier = Modifier) {
                 modifier = Modifier.weight(1f),
             )
             Badge(
-                text = "本地账本",
+                text = if (onClick != null) "趋势 →" else "本地账本",
                 variant = BadgeVariant.Outline,
                 size = BadgeSize.Sm,
             )

@@ -3,6 +3,7 @@ package com.tally.ui.components
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -85,6 +86,7 @@ fun FrostedCard(
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(24.dp),
     contentPadding: PaddingValues = PaddingValues(20.dp),
+    onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = RikkaTheme.colors
@@ -114,7 +116,8 @@ fun FrostedCard(
                 spotColor = Color.Black.copy(alpha = if (dark) 0.35f else 0.06f),
             )
             .clip(shape)
-            .background(colors.surface),
+            .background(colors.surface)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
     ) {
         Canvas(modifier = Modifier.matchParentSize()) {
             val w = size.width

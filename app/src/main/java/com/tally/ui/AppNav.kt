@@ -53,20 +53,35 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.tally.data.db.TxnKind
 import com.tally.di.AppContainer
+import com.tally.domain.StatsGranularity
+import com.tally.domain.StatsTab
+import com.tally.ui.accounts.AccountDetailScreen
+import com.tally.ui.accounts.AccountDetailViewModel
 import com.tally.ui.accounts.AccountEditScreen
 import com.tally.ui.accounts.AccountEditViewModel
 import com.tally.ui.accounts.AccountsScreen
 import com.tally.ui.accounts.AccountsViewModel
+import com.tally.ui.categories.CategoriesScreen
+import com.tally.ui.categories.CategoriesViewModel
 import com.tally.ui.components.HybridBackground
+import com.tally.ui.detail.DetailFilter
+import com.tally.ui.detail.DetailPeriodMode
 import com.tally.ui.detail.DetailScreen
 import com.tally.ui.detail.DetailViewModel
 import com.tally.ui.home.HomeScreen
 import com.tally.ui.importing.BillImportScreen
 import com.tally.ui.importing.BillImportViewModel
+import com.tally.ui.importing.ImportMappingsScreen
+import com.tally.ui.importing.ImportMappingsViewModel
 import com.tally.ui.record.RecordScreen
 import com.tally.ui.record.RecordViewModel
+import com.tally.ui.settings.RecycleBinScreen
+import com.tally.ui.settings.RecycleBinViewModel
 import com.tally.ui.settings.SettingsScreen
 import com.tally.ui.settings.SettingsViewModel
+import com.tally.ui.stats.BreakdownKind
+import com.tally.ui.stats.StatsScreen
+import com.tally.ui.stats.StatsViewModel
 import com.tally.ui.theme.LocalTallyDark
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
@@ -85,9 +100,24 @@ object Routes {
     const val ACCOUNTS = "accounts"
     const val SETTINGS = "settings"
     const val BILL_IMPORT = "bill_import"
-    const val RECORD_ROUTE = "record?kind={kind}"
+    const val RECYCLE_BIN = "recycle_bin"
+    const val IMPORT_MAPPINGS = "import_mappings"
+    const val CATEGORIES = "categories"
+    const val STATS_ROUTE = "stats?tab={tab}"
 
-    fun record(kind: TxnKind = TxnKind.EXPENSE): String = "record?kind=${kind.name}"
+    fun stats(tab: StatsTab = StatsTab.FLOW): String = "stats?tab=${tab.name}"
+
+    const val RECORD_ROUTE = "record?kind={kind}&txnId={txnId}&toAccountId={toAccountId}"
+
+    fun record(
+        kind: TxnKind = TxnKind.EXPENSE,
+        txnId: Long = 0L,
+        toAccountId: Long = 0L,
+    ): String = "record?kind=${kind.name}&txnId=$txnId&toAccountId=$toAccountId"
+
+    const val ACCOUNT_DETAIL_ROUTE = "account_detail?accountId={accountId}"
+
+    fun accountDetail(accountId: Long): String = "account_detail?accountId=$accountId"
 
     const val ACCOUNT_EDIT_ROUTE = "account_edit?accountId={accountId}"
 
@@ -143,6 +173,10 @@ fun AppNav(
         }
     }
 
+    // 统计页分类下钻到明细页的预置筛选条件
+    val pendingDetailFilter = remember { kotlinx.coroutines.flow.MutableStateFlow<DetailFilter?>(null) }
+    val incomingDetailFilter by pendingDetailFilter.collectAsState()
+
     Box(modifier = Modifier.fillMaxSize().background(colors.background)) {
         // 白底雾光 + 页面内容作为玻璃底栏的模糊来源
         Box(modifier = Modifier.fillMaxSize().hazeSource(hazeState)) {
@@ -158,19 +192,61 @@ fun AppNav(
                     HomeScreen(
                         viewModel = viewModel(factory = container.viewModelFactory),
                         onAdd = { navController.navigate(Routes.record()) },
-                        onSeeAll = { navController.navigate(Routes.DETAIL) },
+                        onSeeAll = { navigateTab(Routes.DETAIL) },
+                        onOpenStats = { tab -> navController.navigate(Routes.stats(tab)) },
+                        onEditTxn = { txnId -> navController.navigate(Routes.record(txnId = txnId)) },
                     )
                 }
                 composable(Routes.DETAIL) {
                     val vm: DetailViewModel = viewModel(factory = container.viewModelFactory)
-                    DetailScreen(vm)
+                    LaunchedEffect(incomingDetailFilter) {
+                        val preset = incomingDetailFilter
+                        if (preset != null) {
+                            vm.applyFilter(preset)
+                            pendingDetailFilter.value = null
+                        }
+                    }
+                    DetailScreen(
+                        viewModel = vm,
+                        onEditTxn = { txnId -> navController.navigate(Routes.record(txnId = txnId)) },
+                    )
                 }
                 composable(Routes.ACCOUNTS) {
                     val vm: AccountsViewModel = viewModel(factory = container.viewModelFactory)
                     AccountsScreen(
                         viewModel = vm,
-                        onEdit = { navController.navigate(Routes.accountEdit(it)) },
+                        onEdit = { navController.navigate(Routes.accountDetail(it)) },
                         onAdd = { navController.navigate(Routes.accountEdit()) },
+                        onOpenNetWorthTrend = { navController.navigate(Routes.stats(StatsTab.ASSETS)) },
+                        onRepay = { accountId ->
+                            navController.navigate(
+                                Routes.record(kind = TxnKind.TRANSFER, toAccountId = accountId),
+                            )
+                        },
+                    )
+                }
+                composable(
+                    route = Routes.ACCOUNT_DETAIL_ROUTE,
+                    arguments = listOf(
+                        navArgument("accountId") {
+                            type = NavType.LongType
+                            defaultValue = 0L
+                        },
+                    ),
+                ) { entry ->
+                    val accountId = entry.arguments?.getLong("accountId") ?: 0L
+                    val vm: AccountDetailViewModel = viewModel(factory = container.viewModelFactory)
+                    AccountDetailScreen(
+                        viewModel = vm,
+                        accountId = accountId,
+                        onClose = { navController.popBackStack() },
+                        onEditAccount = { navController.navigate(Routes.accountEdit(it)) },
+                        onRepay = { targetId ->
+                            navController.navigate(
+                                Routes.record(kind = TxnKind.TRANSFER, toAccountId = targetId),
+                            )
+                        },
+                        onEditTxn = { txnId -> navController.navigate(Routes.record(txnId = txnId)) },
                     )
                 }
                 composable(
@@ -191,11 +267,62 @@ fun AppNav(
                     SettingsScreen(
                         viewModel = vm,
                         onOpenBillImport = { navController.navigate(Routes.BILL_IMPORT) },
+                        onOpenRecycleBin = { navController.navigate(Routes.RECYCLE_BIN) },
+                        onOpenImportMappings = { navController.navigate(Routes.IMPORT_MAPPINGS) },
+                        onOpenCategories = { navController.navigate(Routes.CATEGORIES) },
                     )
+                }
+                composable(Routes.CATEGORIES) {
+                    val vm: CategoriesViewModel = viewModel(factory = container.viewModelFactory)
+                    CategoriesScreen(vm, onClose = { navController.popBackStack() })
+                }
+                composable(Routes.RECYCLE_BIN) {
+                    val vm: RecycleBinViewModel = viewModel(factory = container.viewModelFactory)
+                    RecycleBinScreen(vm, onClose = { navController.popBackStack() })
+                }
+                composable(Routes.IMPORT_MAPPINGS) {
+                    val vm: ImportMappingsViewModel = viewModel(factory = container.viewModelFactory)
+                    ImportMappingsScreen(vm, onClose = { navController.popBackStack() })
                 }
                 composable(Routes.BILL_IMPORT) {
                     val vm: BillImportViewModel = viewModel(factory = container.viewModelFactory)
                     BillImportScreen(vm, onClose = { navController.popBackStack() })
+                }
+                composable(
+                    route = Routes.STATS_ROUTE,
+                    arguments = listOf(
+                        navArgument("tab") {
+                            type = NavType.StringType
+                            defaultValue = StatsTab.FLOW.name
+                        },
+                    ),
+                ) { entry ->
+                    val tabArg = entry.arguments?.getString("tab") ?: StatsTab.FLOW.name
+                    val vm: StatsViewModel = viewModel(factory = container.viewModelFactory)
+                    LaunchedEffect(tabArg) {
+                        runCatching { StatsTab.valueOf(tabArg) }.getOrNull()?.let(vm::setTab)
+                    }
+                    StatsScreen(
+                        viewModel = vm,
+                        onClose = { navController.popBackStack() },
+                        onOpenCategoryDetail = { yearMonth, granularity, breakdownKind, categoryId ->
+                            pendingDetailFilter.value = DetailFilter(
+                                periodMode = if (granularity == StatsGranularity.MONTH) {
+                                    DetailPeriodMode.MONTH
+                                } else {
+                                    DetailPeriodMode.YEAR
+                                },
+                                yearMonth = yearMonth,
+                                kind = if (breakdownKind == BreakdownKind.EXPENSE) {
+                                    TxnKind.EXPENSE
+                                } else {
+                                    TxnKind.INCOME
+                                },
+                                categoryId = categoryId,
+                            )
+                            navigateTab(Routes.DETAIL)
+                        },
+                    )
                 }
                 composable(
                     route = Routes.RECORD_ROUTE,
@@ -204,12 +331,26 @@ fun AppNav(
                             type = NavType.StringType
                             defaultValue = TxnKind.EXPENSE.name
                         },
+                        navArgument("txnId") {
+                            type = NavType.LongType
+                            defaultValue = 0L
+                        },
+                        navArgument("toAccountId") {
+                            type = NavType.LongType
+                            defaultValue = 0L
+                        },
                     ),
                 ) { entry ->
                     val kindArg = entry.arguments?.getString("kind") ?: TxnKind.EXPENSE.name
+                    val txnId = entry.arguments?.getLong("txnId") ?: 0L
+                    val toAccountId = entry.arguments?.getLong("toAccountId") ?: 0L
                     val vm: RecordViewModel = viewModel(factory = container.viewModelFactory)
-                    LaunchedEffect(kindArg) {
-                        runCatching { TxnKind.valueOf(kindArg) }.getOrNull()?.let(vm::setKind)
+                    LaunchedEffect(kindArg, txnId, toAccountId) {
+                        when {
+                            txnId > 0L -> vm.loadForEdit(txnId)
+                            toAccountId > 0L -> vm.setTransferTarget(toAccountId)
+                            else -> runCatching { TxnKind.valueOf(kindArg) }.getOrNull()?.let(vm::setKind)
+                        }
                     }
                     RecordScreen(vm, onClose = { navController.popBackStack() })
                 }

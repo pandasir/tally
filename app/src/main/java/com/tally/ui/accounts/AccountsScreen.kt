@@ -18,6 +18,9 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.TextStyle
@@ -36,6 +39,8 @@ import com.tally.ui.components.money
 import com.tally.ui.theme.negativeColor
 import zed.rainxch.rikkaui.components.ui.badge.Badge
 import zed.rainxch.rikkaui.components.ui.badge.BadgeVariant
+import zed.rainxch.rikkaui.components.ui.button.Button
+import zed.rainxch.rikkaui.components.ui.button.ButtonSize
 import zed.rainxch.rikkaui.components.ui.button.ButtonVariant
 import zed.rainxch.rikkaui.components.ui.button.IconButton
 import zed.rainxch.rikkaui.components.ui.progress.Progress
@@ -48,9 +53,12 @@ fun AccountsScreen(
     viewModel: AccountsViewModel,
     onEdit: (Long) -> Unit = {},
     onAdd: () -> Unit = {},
+    onOpenNetWorthTrend: () -> Unit = {},
+    onRepay: (Long) -> Unit = {},
 ) {
     val state by viewModel.state.collectAsState()
     val colors = RikkaTheme.colors
+    var showArchived by remember { mutableStateOf(false) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -71,7 +79,7 @@ fun AccountsScreen(
             }
         }
 
-        item { NetWorthCard(state.netWorth) }
+        item { NetWorthCard(state.netWorth, onClick = onOpenNetWorthTrend) }
 
         item {
             SectionTitle(
@@ -155,14 +163,87 @@ fun AccountsScreen(
             }
         } else {
             items(state.liabilities, key = { it.account.id }) { row ->
-                LiabilityCard(row, onClick = { onEdit(row.account.id) })
+                LiabilityCard(
+                    row = row,
+                    onClick = { onEdit(row.account.id) },
+                    onRepay = { onRepay(row.account.id) },
+                )
+            }
+        }
+
+        if (state.archived.isNotEmpty()) {
+            item {
+                TallyCard(contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { showArchived = !showArchived }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "已归档账户（${state.archived.size}）",
+                            variant = TextVariant.P,
+                            color = colors.onMuted,
+                            modifier = Modifier.weight(1f),
+                            style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium),
+                        )
+                        Text(
+                            text = if (showArchived) "收起 ▴" else "展开 ▾",
+                            variant = TextVariant.Muted,
+                            style = TextStyle(fontSize = 12.sp),
+                        )
+                    }
+                    if (showArchived) {
+                        Spacer(Modifier.height(6.dp))
+                        state.archived.forEachIndexed { index, row ->
+                            TallyDivider()
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                CategoryBadge(accountVisual(row.account), size = 36.dp, emojiSize = 16.sp)
+                                Spacer(Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = row.account.name,
+                                        variant = TextVariant.P,
+                                        color = colors.onBackground,
+                                        style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium),
+                                    )
+                                    Text(
+                                        text = if (row.account.type.isLiability) {
+                                            "历史欠款 ${money(row.amountMinor)}"
+                                        } else {
+                                            "历史余额 ${money(row.amountMinor)}"
+                                        },
+                                        variant = TextVariant.Muted,
+                                        style = TextStyle(fontSize = 12.sp, fontFeatureSettings = "tnum"),
+                                    )
+                                }
+                                Button(
+                                    text = "恢复",
+                                    onClick = { viewModel.restoreAccount(row.account.id) },
+                                    variant = ButtonVariant.Outline,
+                                    size = ButtonSize.Sm,
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun LiabilityCard(row: AccountRow, onClick: () -> Unit) {
+private fun LiabilityCard(
+    row: AccountRow,
+    onClick: () -> Unit,
+    onRepay: () -> Unit,
+) {
     val colors = RikkaTheme.colors
     TallyCard(onClick = onClick) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -190,6 +271,13 @@ private fun LiabilityCard(row: AccountRow, onClick: () -> Unit) {
                     fontWeight = FontWeight.Bold,
                     fontFeatureSettings = "tnum",
                 ),
+            )
+            Spacer(Modifier.width(10.dp))
+            Button(
+                text = "还款",
+                onClick = onRepay,
+                variant = ButtonVariant.Outline,
+                size = ButtonSize.Sm,
             )
         }
 

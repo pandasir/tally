@@ -42,6 +42,9 @@ interface AccountDao {
     @Query("UPDATE accounts SET archived = :archived WHERE id = :id")
     suspend fun setArchived(id: Long, archived: Boolean)
 
+    @Query("UPDATE accounts SET sortOrder = :sortOrder WHERE id = :id")
+    suspend fun updateSortOrder(id: Long, sortOrder: Int)
+
     @Query("DELETE FROM accounts")
     suspend fun deleteAll()
 }
@@ -53,6 +56,9 @@ interface TransactionDao {
 
     @Query("SELECT * FROM transactions WHERE deletedAt IS NULL ORDER BY occurredAt DESC, id DESC LIMIT :limit")
     fun observeRecent(limit: Int): Flow<List<TransactionEntity>>
+
+    @Query("SELECT * FROM transactions WHERE deletedAt IS NOT NULL ORDER BY deletedAt DESC, id DESC")
+    fun observeDeleted(): Flow<List<TransactionEntity>>
 
     @Query("SELECT * FROM transactions ORDER BY occurredAt DESC, id DESC")
     suspend fun all(): List<TransactionEntity>
@@ -66,6 +72,9 @@ interface TransactionDao {
     @Insert
     suspend fun insertAll(items: List<TransactionEntity>)
 
+    @Update
+    suspend fun update(item: TransactionEntity)
+
     @Query("UPDATE transactions SET deletedAt = :ts WHERE id = :id")
     suspend fun softDelete(id: Long, ts: Long)
 
@@ -74,6 +83,9 @@ interface TransactionDao {
 
     @Query("DELETE FROM transactions WHERE id = :id")
     suspend fun hardDelete(id: Long)
+
+    @Query("DELETE FROM transactions WHERE deletedAt IS NOT NULL")
+    suspend fun clearDeleted(): Int
 
     @Query("DELETE FROM transactions WHERE importBatchId = :batchId")
     suspend fun deleteByImportBatch(batchId: Long): Int
@@ -89,6 +101,9 @@ interface TransactionDao {
 interface PostingDao {
     @Query("SELECT p.* FROM postings p INNER JOIN transactions t ON t.id = p.txnId WHERE t.deletedAt IS NULL")
     fun observeAll(): Flow<List<PostingEntity>>
+
+    @Query("SELECT p.* FROM postings p INNER JOIN transactions t ON t.id = p.txnId WHERE t.deletedAt IS NOT NULL")
+    fun observeDeleted(): Flow<List<PostingEntity>>
 
     @Query("SELECT * FROM postings")
     suspend fun all(): List<PostingEntity>
@@ -161,13 +176,22 @@ interface ImportBatchDao {
 @Dao
 interface AccountImportMappingDao {
     @Query("SELECT * FROM account_import_mappings ORDER BY source, rawMethodName")
+    fun observeAll(): Flow<List<AccountImportMappingEntity>>
+
+    @Query("SELECT * FROM account_import_mappings ORDER BY source, rawMethodName")
     suspend fun all(): List<AccountImportMappingEntity>
 
     @Query("SELECT * FROM account_import_mappings WHERE source = :source")
     suspend fun bySource(source: String): List<AccountImportMappingEntity>
 
     @Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
+    suspend fun upsert(item: AccountImportMappingEntity)
+
+    @Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
     suspend fun upsertAll(items: List<AccountImportMappingEntity>)
+
+    @Query("DELETE FROM account_import_mappings WHERE source = :source AND rawMethodName = :rawMethodName")
+    suspend fun delete(source: String, rawMethodName: String)
 
     @Query("DELETE FROM account_import_mappings")
     suspend fun deleteAll()

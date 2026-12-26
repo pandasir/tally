@@ -45,3 +45,24 @@ The system SHALL prevent duplicate account creations or duplicate balance adjust
 #### Scenario: Double-tapping save while creating a new account
 - **WHEN** a user taps save twice rapidly while creating a new account
 - **THEN** only one account (and at most one opening balance adjustment) is created
+
+### Requirement: Archived accounts can be viewed and restored to active lists
+The system SHALL expose archived fund accounts on the Accounts screen when any exist, displaying each archived account's historical balance and allowing the user to unarchive it back into active account lists and recording pickers.
+
+#### Scenario: Restoring an archived account
+- **WHEN** a user expands or opens the archived accounts section on the Accounts screen and taps restore on an archived bank card
+- **THEN** the account's archived flag is cleared, it reappears in active asset/liability lists and recording pickers, and today's net worth snapshot is recalculated
+
+### Requirement: Account detail displays balance metadata and single-account transactions
+The system SHALL open a dedicated account detail screen when a user taps an active account card on the Accounts screen, showing its displayed balance (and credit card limit, available credit, and bill/due days for liability accounts), period inflow/outflow summary, transactions involving that account grouped by day, and an action to edit the account.
+
+#### Scenario: Inspecting a bank account's ledger
+- **WHEN** a user taps an active bank account on the Accounts screen
+- **THEN** the account detail screen displays its balance, total inflow/outflow, and only non-deleted transactions referencing that account, with tapping a row opening transaction detail/edit
+
+### Requirement: Liability accounts provide a one-tap repayment shortcut
+The system SHALL provide a repayment action on liability accounts (both in the Accounts list card and inside the account detail screen) that opens transaction recording in transfer mode with that liability account preselected as the destination.
+
+#### Scenario: Triggering one-tap credit card repayment
+- **WHEN** a user taps repay on a credit card account
+- **THEN** the recording screen opens in transfer mode with that credit card selected as the transfer destination and a distinct active fund account selected as the transfer source

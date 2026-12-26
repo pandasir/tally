@@ -6,8 +6,10 @@ import com.tally.data.db.PostingEntity
 import com.tally.data.db.TransactionEntity
 import com.tally.data.db.TxnKind
 import com.tally.data.repo.LedgerSnapshot
+import com.tally.domain.evaluateExpression
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -87,5 +89,70 @@ class RecordUiStateTest {
         val (from, to) = resolveDefaultsFor(TxnKind.TRANSFER, snapshot)
         assertEquals(1L, from)
         assertEquals(10L, to)
+    }
+
+    @Test
+    fun `subtraction keypad expression evaluates to expected minor units`() {
+        assertEquals(7950L, evaluateExpression("100-20.5"))
+        assertEquals(1000L, evaluateExpression("50-25-15"))
+    }
+
+    @Test
+    fun `edit mode preserves currently bound archived account and flags adjust read-only`() {
+        val editArchived = RecordUiState(
+            editingTxnId = 42L,
+            kind = TxnKind.EXPENSE,
+            fromId = archivedCredit.id,
+            toId = expenseCat.id,
+            amountMinor = 3000L,
+            accounts = allAccounts,
+        )
+        assertTrue(editArchived.isEditMode)
+        assertTrue(editArchived.fromOptions.any { it.id == archivedCredit.id })
+        assertTrue(editArchived.canSave)
+
+        val adjustState = RecordUiState(
+            editingTxnId = 99L,
+            kind = TxnKind.ADJUST,
+            amountMinor = 5000L,
+            accounts = allAccounts,
+        )
+        assertTrue(adjustState.isAdjustReadOnly)
+        assertFalse(adjustState.canSave)
+    }
+
+    @Test
+    fun `normalizeMetadata trims whitespace and maps blank strings to null`() {
+        assertEquals("星巴克", normalizeMetadata("  星巴克  "))
+        assertNull(normalizeMetadata(""))
+        assertNull(normalizeMetadata("   \t "))
+    }
+
+    @Test
+    fun `archived categories are excluded in create mode and preserved in edit mode`() {
+        val archivedCat = AccountEntity(id = 101, name = "旧分类", type = AccountType.EXPENSE, archived = true)
+        val accountsWithArchivedCat = allAccounts + archivedCat
+
+        val createState = RecordUiState(kind = TxnKind.EXPENSE, accounts = accountsWithArchivedCat)
+        assertEquals(listOf(100L), createState.toOptions.map { it.id })
+
+        val editState = RecordUiState(
+            editingTxnId = 55L,
+            kind = TxnKind.EXPENSE,
+            fromId = bank.id,
+            toId = archivedCat.id,
+            amountMinor = 2000L,
+            accounts = accountsWithArchivedCat,
+        )
+        assertTrue(editState.toOptions.any { it.id == archivedCat.id })
+        assertTrue(editState.canSave)
+    }
+
+    @Test
+    fun `resolveTransferDefaultsForTarget picks distinct active source account`() {
+        val snapshot = LedgerSnapshot(accounts = allAccounts)
+        val (from, to) = resolveTransferDefaultsForTarget(credit.id, snapshot)
+        assertEquals(bank.id, from)
+        assertEquals(credit.id, to)
     }
 }

@@ -28,6 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tally.domain.StatsTab
 import com.tally.domain.formatMinor
 import com.tally.ui.components.CategoryBadge
 import com.tally.ui.components.DonutChart
@@ -74,6 +75,8 @@ fun HomeScreen(
     viewModel: HomeViewModel,
     onAdd: () -> Unit,
     onSeeAll: () -> Unit,
+    onOpenStats: (StatsTab) -> Unit = {},
+    onEditTxn: (Long) -> Unit = {},
 ) {
     val state by viewModel.state.collectAsState()
     val greeting = remember { currentGreeting() }
@@ -109,11 +112,11 @@ fun HomeScreen(
             }
         }
 
-        item { NetWorthCard(state.netWorth) }
+        item { NetWorthCard(state.netWorth, onClick = { onOpenStats(StatsTab.ASSETS) }) }
 
         item { MonthTiles(state) }
 
-        item { BreakdownCard(state) }
+        item { BreakdownCard(state, onClick = { onOpenStats(StatsTab.FLOW) }) }
 
         item {
             SectionTitle(
@@ -140,7 +143,7 @@ fun HomeScreen(
                 TallyCard(contentPadding = PaddingValues(horizontal = 14.dp, vertical = 2.dp)) {
                     state.recent.forEachIndexed { index, row ->
                         if (index > 0) TallyDivider()
-                        TxnListItem(row = row)
+                        TxnListItem(row = row, onClick = { onEditTxn(row.id) })
                     }
                 }
             }
@@ -212,14 +215,20 @@ private fun MonthTiles(state: HomeUiState) {
 }
 
 @Composable
-private fun BreakdownCard(state: HomeUiState) {
+private fun BreakdownCard(
+    state: HomeUiState,
+    onClick: () -> Unit,
+) {
     val colors = RikkaTheme.colors
     val palette = tallyChartPalette()
     val cal = remember { Calendar.getInstance() }
     val dayOfMonth = cal.get(Calendar.DAY_OF_MONTH).coerceAtLeast(1)
     val dailyAverage = state.monthExpense / dayOfMonth
 
-    TallyCard(contentPadding = PaddingValues(14.dp)) {
+    TallyCard(
+        onClick = onClick,
+        contentPadding = PaddingValues(14.dp),
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = "支出构成",
@@ -233,7 +242,14 @@ private fun BreakdownCard(state: HomeUiState) {
                     variant = TextVariant.Muted,
                     style = TextStyle(fontSize = 12.sp, lineHeight = 16.sp),
                 )
+                Spacer(Modifier.width(8.dp))
             }
+            Text(
+                text = "统计 →",
+                variant = TextVariant.Small,
+                color = colors.onBackground,
+                style = TextStyle(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
+            )
         }
 
         Spacer(Modifier.height(10.dp))

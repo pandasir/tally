@@ -168,14 +168,14 @@ fun TxnListItem(
                 overflow = TextOverflow.Ellipsis,
                 style = TextStyle(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold),
             )
+            val metaParts = buildList {
+                if (row.subtitle.isNotBlank()) add(row.subtitle)
+                row.payee?.trim()?.takeIf { it.isNotEmpty() }?.let { add(it) }
+                row.note?.trim()?.takeIf { it.isNotEmpty() && it != row.payee?.trim() }?.let { add(it) }
+                if (showTime) add(row.timeLabel)
+            }
             Text(
-                text = buildString {
-                    append(row.subtitle)
-                    if (showTime) {
-                        if (isNotEmpty()) append(" · ")
-                        append(row.timeLabel)
-                    }
-                },
+                text = metaParts.joinToString(" · "),
                 variant = TextVariant.Muted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

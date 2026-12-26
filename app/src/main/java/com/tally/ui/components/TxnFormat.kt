@@ -24,6 +24,11 @@ data class TxnRow(
     val occurredAt: Long,
     val dayLabel: String,
     val timeLabel: String,
+    val payee: String? = null,
+    val note: String? = null,
+    val source: String? = null,
+    val externalId: String? = null,
+    val accountIds: Set<Long> = emptySet(),
 )
 
 private val dayFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("M月d日 EEEE", Locale.CHINA)
@@ -90,6 +95,11 @@ fun buildRow(
         occurredAt = txn.occurredAt,
         dayLabel = dayLabelOf(txn.occurredAt),
         timeLabel = timeLabelOf(txn.occurredAt),
+        payee = txn.payee,
+        note = txn.note,
+        source = txn.source,
+        externalId = txn.externalId,
+        accountIds = postings.mapTo(HashSet()) { it.accountId },
     )
 }
 

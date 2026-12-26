@@ -49,3 +49,14 @@ The system SHALL include transaction import provenance (`source`, `externalId`, 
 #### Scenario: Restoring an older backup without bill import fields
 - **WHEN** a user restores a valid version-1 JSON backup created before bill import was introduced
 - **THEN** accounts, transactions, postings, and net worth snapshots restore cleanly with import provenance defaulting to null and import batches and account mappings defaulting to empty
+
+### Requirement: Local automatic backups can be restored or shared directly from Settings
+The system SHALL allow users to tap any local automatic backup file listed in Settings to either restore the ledger from that file (after explicit destructive confirmation and full payload validation) or share/export the JSON file via the system share sheet.
+
+#### Scenario: Restoring from a local automatic backup file
+- **WHEN** a user taps a local backup row in Settings, selects restore, and confirms replacement
+- **THEN** the system validates the JSON payload and atomically replaces the ledger with that backup's contents
+
+#### Scenario: Sharing a local automatic backup file
+- **WHEN** a user taps a local backup row in Settings and chooses share
+- **THEN** the system launches the share chooser with that backup file granted temporary read permission

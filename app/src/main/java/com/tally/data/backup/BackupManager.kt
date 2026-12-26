@@ -63,6 +63,11 @@ class BackupManager(
         applyPayload(json.decodeFromString(BackupFile.serializer(), text))
     }
 
+    suspend fun importFromFile(file: File): BackupFile = withContext(Dispatchers.IO) {
+        val text = file.readText(Charsets.UTF_8)
+        applyPayload(json.decodeFromString(BackupFile.serializer(), text))
+    }
+
     /** 每天最多自动备份一次，保留最近 7 个文件。 */
     suspend fun autoBackupIfDue(): File? = withContext(Dispatchers.IO) {
         val today = dayFormat.format(LocalDate.now())

@@ -4,6 +4,7 @@ import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -54,6 +55,7 @@ import zed.rainxch.rikkaui.components.ui.badge.BadgeVariant
 import zed.rainxch.rikkaui.components.ui.button.Button
 import zed.rainxch.rikkaui.components.ui.button.ButtonSize
 import zed.rainxch.rikkaui.components.ui.button.ButtonVariant
+import zed.rainxch.rikkaui.components.ui.dialog.Dialog
 import zed.rainxch.rikkaui.components.ui.text.Text
 import zed.rainxch.rikkaui.components.ui.text.TextVariant
 import zed.rainxch.rikkaui.foundation.RikkaTheme
@@ -92,12 +94,34 @@ private fun SettingsSectionTitle(emoji: String, title: String) {
 fun SettingsScreen(
     viewModel: SettingsViewModel,
     onOpenBillImport: () -> Unit = {},
+    onOpenRecycleBin: () -> Unit = {},
+    onOpenImportMappings: () -> Unit = {},
+    onOpenCategories: () -> Unit = {},
 ) {
     val state by viewModel.state.collectAsState()
     val colors = RikkaTheme.colors
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var pendingUndoBatch by remember { mutableStateOf<ImportBatchEntity?>(null) }
+    var showAllBatches by remember { mutableStateOf(false) }
+    var selectedBackup by remember { mutableStateOf<BackupItem?>(null) }
+    var pendingRestoreBackup by remember { mutableStateOf<BackupItem?>(null) }
+
+    fun shareBackupFile(file: java.io.File) {
+        runCatching {
+            val uri = FileProvider.getUriForFile(
+                context,
+                context.packageName + ".files",
+                file,
+            )
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "application/json"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            context.startActivity(Intent.createChooser(intent, "导出备份到"))
+        }
+    }
 
     val importLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument(),
@@ -134,10 +158,20 @@ fun SettingsScreen(
                     size = ButtonSize.Default,
                     modifier = Modifier.fillMaxWidth(),
                 )
+                Spacer(Modifier.height(8.dp))
+                Button(
+                    text = if (state.mappingCount > 0) "管理支付方式映射（${state.mappingCount}）" else "管理支付方式映射",
+                    onClick = onOpenImportMappings,
+                    enabled = !state.busy,
+                    variant = ButtonVariant.Outline,
+                    size = ButtonSize.Default,
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 if (state.importBatches.isNotEmpty()) {
                     Spacer(Modifier.height(14.dp))
                     TallyDivider()
-                    state.importBatches.take(5).forEachIndexed { idx, batch ->
+                    val visibleBatches = if (showAllBatches) state.importBatches else state.importBatches.take(5)
+                    visibleBatches.forEachIndexed { idx, batch ->
                         if (idx > 0) TallyDivider()
                         val sourceLabel = runCatching { BillSource.valueOf(batch.source).label }
                             .getOrDefault(batch.source)
@@ -176,6 +210,56 @@ fun SettingsScreen(
                             }
                         }
                     }
+                    if (state.importBatches.size > 5) {
+                        Spacer(Modifier.height(6.dp))
+                        Button(
+                            text = if (showAllBatches) "收起批次记录" else "展开全部（共 ${state.importBatches.size} 条）",
+                            onClick = { showAllBatches = !showAllBatches },
+                            variant = ButtonVariant.Ghost,
+                            size = ButtonSize.Sm,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+            }
+        }
+
+        item {
+            TallyCard(
+                onClick = onOpenCategories,
+                contentPadding = PaddingValues(16.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        SettingsSectionTitle("🏷", "分类管理")
+                    }
+                    Text(
+                        text = "›",
+                        variant = TextVariant.Muted,
+                        style = TextStyle(fontSize = 18.sp),
+                    )
+                }
+            }
+        }
+
+        item {
+            TallyCard(
+                onClick = onOpenRecycleBin,
+                contentPadding = PaddingValues(16.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        SettingsSectionTitle("🗑", "回收站")
+                    }
+                    if (state.deletedCount > 0) {
+                        Badge(text = "${state.deletedCount} 笔", variant = BadgeVariant.Outline, size = BadgeSize.Sm)
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    Text(
+                        text = "›",
+                        variant = TextVariant.Muted,
+                        style = TextStyle(fontSize = 18.sp),
+                    )
                 }
             }
         }
@@ -196,21 +280,7 @@ fun SettingsScreen(
                         onClick = {
                             scope.launch {
                                 val file = viewModel.exportNow()
-                                runCatching {
-                                    val uri = FileProvider.getUriForFile(
-                                        context,
-                                        context.packageName + ".files",
-                                        file,
-                                    )
-                                    val intent = Intent(Intent.ACTION_SEND).apply {
-                                        type = "application/json"
-                                        putExtra(Intent.EXTRA_STREAM, uri)
-                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                    }
-                                    context.startActivity(
-                                        Intent.createChooser(intent, "导出备份到"),
-                                    )
-                                }
+                                shareBackupFile(file)
                             }
                         },
                         enabled = !state.busy,
@@ -255,6 +325,7 @@ fun SettingsScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .clickable(enabled = !state.busy) { selectedBackup = item }
                                 .padding(vertical = 10.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
@@ -265,11 +336,19 @@ fun SettingsScreen(
                                 color = colors.onBackground,
                                 style = TextStyle(fontSize = 14.sp),
                             )
-                            Text(
-                                text = item.sizeText,
-                                variant = TextVariant.Muted,
-                                style = TextStyle(fontSize = 12.sp),
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = item.sizeText,
+                                    variant = TextVariant.Muted,
+                                    style = TextStyle(fontSize = 12.sp),
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = "›",
+                                    variant = TextVariant.Muted,
+                                    style = TextStyle(fontSize = 16.sp),
+                                )
+                            }
                         }
                     }
                 }
@@ -298,6 +377,76 @@ fun SettingsScreen(
                     Badge(text = "本地存储", variant = BadgeVariant.Outline, size = BadgeSize.Sm)
                     Badge(text = "JSON 备份", variant = BadgeVariant.Outline, size = BadgeSize.Sm)
                 }
+            }
+        }
+    }
+
+    selectedBackup?.let { item ->
+        Dialog(open = true, onDismiss = { selectedBackup = null }, label = "本地备份操作") {
+            Text(
+                text = "本地备份",
+                variant = TextVariant.H4,
+                color = colors.onBackground,
+                style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.SemiBold),
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "${item.label} · ${item.sizeText}",
+                variant = TextVariant.Muted,
+                style = TextStyle(fontSize = 13.sp),
+            )
+            Spacer(Modifier.height(14.dp))
+            Button(
+                text = "从此备份恢复",
+                onClick = {
+                    selectedBackup = null
+                    pendingRestoreBackup = item
+                },
+                enabled = !state.busy,
+                variant = ButtonVariant.Default,
+                size = ButtonSize.Default,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(8.dp))
+            Button(
+                text = "分享导出",
+                onClick = {
+                    selectedBackup = null
+                    shareBackupFile(item.file)
+                },
+                enabled = !state.busy,
+                variant = ButtonVariant.Outline,
+                size = ButtonSize.Default,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+
+    pendingRestoreBackup?.let { item ->
+        AlertDialog(
+            open = true,
+            onDismiss = { pendingRestoreBackup = null },
+            onConfirm = {
+                val target = item.file
+                pendingRestoreBackup = null
+                scope.launch { viewModel.importFromFile(target) }
+            },
+        ) {
+            AlertDialogHeader(
+                title = "从该备份恢复？",
+                description = "将使用「${item.label}」整体替换当前账本数据，不会与现有账目合并。",
+            )
+            AlertDialogFooter {
+                AlertDialogCancel(text = "取消", onClick = { pendingRestoreBackup = null })
+                AlertDialogAction(
+                    text = "确认恢复",
+                    variant = AlertDialogActionVariant.Destructive,
+                    onClick = {
+                        val target = item.file
+                        pendingRestoreBackup = null
+                        scope.launch { viewModel.importFromFile(target) }
+                    },
+                )
             }
         }
     }

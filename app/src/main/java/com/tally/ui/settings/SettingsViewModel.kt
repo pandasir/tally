@@ -28,6 +28,8 @@ data class BackupItem(
 data class SettingsUiState(
     val backups: List<BackupItem> = emptyList(),
     val importBatches: List<ImportBatchEntity> = emptyList(),
+    val deletedCount: Int = 0,
+    val mappingCount: Int = 0,
     val message: String? = null,
     val busy: Boolean = false,
 )
@@ -50,6 +52,16 @@ class SettingsViewModel(
                 _state.update { it.copy(importBatches = batches) }
             }
         }
+        viewModelScope.launch {
+            repository.deletedSnapshot.collect { snap ->
+                _state.update { it.copy(deletedCount = snap.transactions.size) }
+            }
+        }
+        viewModelScope.launch {
+            repository.accountImportMappings.collect { mappings ->
+                _state.update { it.copy(mappingCount = mappings.size) }
+            }
+        }
     }
 
     fun refresh() {
@@ -62,10 +74,11 @@ class SettingsViewModel(
                     val label = runCatching {
                         LocalDateTime.parse(stamp, fileStampFormat).format(displayFormat)
                     }.getOrDefault(stamp)
+                    val kb = maxOf(1L, (file.length() + 512L) / 1024L)
                     BackupItem(
                         file = file,
                         label = label,
-                        sizeText = "${file.length() / 1024} KB",
+                        sizeText = "$kb KB",
                     )
                 }
             }
@@ -109,6 +122,22 @@ class SettingsViewModel(
                 busy = false,
                 message = result.fold(
                     onSuccess = { file: BackupFile -> "已恢复 ${file.transactions.size} 笔记录" },
+                    onFailure = { error -> "恢复失败：${error.message}" },
+                ),
+            )
+        }
+        refresh()
+        result.isSuccess
+    }
+
+    suspend fun importFromFile(file: File): Boolean = withContext(Dispatchers.IO) {
+        _state.update { it.copy(busy = true) }
+        val result = runCatching { backup.importFromFile(file) }
+        _state.update {
+            it.copy(
+                busy = false,
+                message = result.fold(
+                    onSuccess = { backupFile: BackupFile -> "已恢复 ${backupFile.transactions.size} 笔记录" },
                     onFailure = { error -> "恢复失败：${error.message}" },
                 ),
             )

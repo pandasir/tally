@@ -57,6 +57,11 @@ data class ImportedTxnInput(
     val externalId: String? = null,
 )
 
+data class TransactionDetail(
+    val transaction: TransactionEntity,
+    val postings: List<PostingEntity>,
+)
+
 class LedgerRepository(private val db: AppDatabase) {
 
     private val accountDao = db.accountDao()
@@ -67,6 +72,16 @@ class LedgerRepository(private val db: AppDatabase) {
     private val accountImportMappingDao = db.accountImportMappingDao()
 
     val importBatches: Flow<List<ImportBatchEntity>> = importBatchDao.observeAll()
+
+    val accountImportMappings: Flow<List<AccountImportMappingEntity>> = accountImportMappingDao.observeAll()
+
+    val deletedSnapshot: Flow<LedgerSnapshot> = combine(
+        accountDao.observeAll(),
+        txnDao.observeDeleted(),
+        postingDao.observeDeleted(),
+    ) { accounts, txns, postings ->
+        LedgerSnapshot(accounts = accounts, transactions = txns, postings = postings)
+    }
 
     val snapshot: Flow<LedgerSnapshot> = combine(
         accountDao.observeAll(),
@@ -85,14 +100,17 @@ class LedgerRepository(private val db: AppDatabase) {
         toAccountId: Long,
         occurredAt: Long,
         note: String? = null,
+        payee: String? = null,
     ): Long {
         val txnId = db.withTransaction {
             require(amountMinor > 0) { "金额必须大于 0" }
+            require(fromAccountId != toAccountId) { "转出和转入不能相同" }
             val id = txnDao.insert(
                 TransactionEntity(
                     occurredAt = occurredAt,
                     kind = kind,
-                    note = note?.takeIf { it.isNotBlank() },
+                    payee = payee?.trim()?.takeIf { it.isNotEmpty() },
+                    note = note?.trim()?.takeIf { it.isNotEmpty() },
                 ),
             )
             val postings = listOf(
@@ -107,6 +125,53 @@ class LedgerRepository(private val db: AppDatabase) {
         return txnId
     }
 
+    suspend fun loadTransactionDetail(txnId: Long): TransactionDetail? = db.withTransaction {
+        val txn = txnDao.byId(txnId) ?: return@withTransaction null
+        if (txn.deletedAt != null) return@withTransaction null
+        TransactionDetail(transaction = txn, postings = postingDao.byTxn(txnId))
+    }
+
+    /**
+     * 原子编辑已有交易：更新元数据（保留 source / externalId / importBatchId 溯源字段），
+     * 并用新的零平衡分录替换原分录，然后刷新当日净值快照。
+     */
+    suspend fun updateTransaction(
+        txnId: Long,
+        kind: TxnKind,
+        amountMinor: Long,
+        fromAccountId: Long,
+        toAccountId: Long,
+        occurredAt: Long,
+        payee: String? = null,
+        note: String? = null,
+    ) {
+        db.withTransaction {
+            val existing = txnDao.byId(txnId) ?: error("记录不存在")
+            require(existing.deletedAt == null) { "已删除的记录无法编辑" }
+            require(existing.kind != TxnKind.ADJUST) { "余额调整记录不支持编辑" }
+            require(kind != TxnKind.ADJUST) { "不支持改为余额调整类型" }
+            require(amountMinor > 0) { "金额必须大于 0" }
+            require(fromAccountId != toAccountId) { "转出和转入不能相同" }
+
+            txnDao.update(
+                existing.copy(
+                    occurredAt = occurredAt,
+                    kind = kind,
+                    payee = payee?.trim()?.takeIf { it.isNotEmpty() },
+                    note = note?.trim()?.takeIf { it.isNotEmpty() },
+                ),
+            )
+            val postings = listOf(
+                PostingEntity(txnId = txnId, accountId = fromAccountId, amountMinor = -amountMinor),
+                PostingEntity(txnId = txnId, accountId = toAccountId, amountMinor = amountMinor),
+            )
+            check(postings.sumOf { it.amountMinor } == 0L) { "分录不平衡" }
+            postingDao.deleteByTxn(txnId)
+            postingDao.insertAll(postings)
+        }
+        refreshTodaySnapshot()
+    }
+
     suspend fun softDelete(txnId: Long) {
         txnDao.softDelete(txnId, System.currentTimeMillis())
         refreshTodaySnapshot()
@@ -115,6 +180,32 @@ class LedgerRepository(private val db: AppDatabase) {
     suspend fun restore(txnId: Long) {
         txnDao.restore(txnId)
         refreshTodaySnapshot()
+    }
+
+    suspend fun hardDelete(txnId: Long) {
+        txnDao.hardDelete(txnId)
+        refreshTodaySnapshot()
+    }
+
+    suspend fun emptyRecycleBin(): Int {
+        val count = txnDao.clearDeleted()
+        refreshTodaySnapshot()
+        return count
+    }
+
+    suspend fun rebindAccountImportMapping(source: String, rawMethodName: String, accountId: Long) {
+        accountImportMappingDao.upsert(
+            AccountImportMappingEntity(
+                source = source,
+                rawMethodName = rawMethodName,
+                accountId = accountId,
+                updatedAt = System.currentTimeMillis(),
+            ),
+        )
+    }
+
+    suspend fun deleteAccountImportMapping(source: String, rawMethodName: String) {
+        accountImportMappingDao.delete(source, rawMethodName)
     }
 
     suspend fun archiveAccount(id: Long, archived: Boolean) {
@@ -293,6 +384,29 @@ class LedgerRepository(private val db: AppDatabase) {
     suspend fun createAccount(account: AccountEntity): Long = accountDao.insert(account)
 
     suspend fun updateAccount(account: AccountEntity) = accountDao.update(account)
+
+    suspend fun createCategory(name: String, type: AccountType): Long = db.withTransaction {
+        require(type.isCategory) { "仅支持创建支出或收入分类" }
+        val trimmed = name.trim()
+        require(trimmed.isNotEmpty()) { "请输入分类名称" }
+        val sameType = accountDao.all().filter { it.type == type }
+        val dup = sameType.any { !it.archived && it.name.equals(trimmed, ignoreCase = true) }
+        require(!dup) { "已存在同名分类" }
+        val nextOrder = (sameType.maxOfOrNull { it.sortOrder } ?: -1) + 1
+        accountDao.insert(
+            AccountEntity(
+                name = trimmed,
+                type = type,
+                sortOrder = nextOrder,
+            ),
+        )
+    }
+
+    suspend fun saveCategoryOrder(orderedIds: List<Long>) = db.withTransaction {
+        orderedIds.forEachIndexed { index, id ->
+            accountDao.updateSortOrder(id, index)
+        }
+    }
 
     /** 仅当账户没有任何分录引用时物理删除，返回是否已删除。 */
     suspend fun deleteAccountIfUnused(accountId: Long): Boolean = db.withTransaction {
